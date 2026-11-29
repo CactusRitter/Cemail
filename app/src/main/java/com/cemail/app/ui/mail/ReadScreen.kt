@@ -291,7 +291,7 @@ fun ReadScreen(
                             val at = webEnd(position)
                             at.copy(trim = at.trim * alpha.coerceIn(0f, 1f))
                         }
-                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(RoundedCornerShape(24.dp), GlassKind.Card))
                         if (page != null && settled) {
                             Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end)) {
                                 HtmlBody(
@@ -313,7 +313,7 @@ fun ReadScreen(
                             // Not measured yet: the largest value there is, so the card is whole.
                             pageEnd(scroll.value.toFloat(), scroll.maxValue.toFloat(), PAGE_HIDDEN_BOTTOM.toPx(), PAGE_FADE_BOTTOM.toPx())
                         }
-                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(RoundedCornerShape(24.dp), GlassKind.Card))
                         Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end).verticalScroll(scroll).padding(16.dp)) {
                             // The extra room at the end keeps the last lines inside the shortened card.
                             Text(mail.body, Modifier.fillMaxWidth().padding(bottom = PAGE_END_SPACE.dp), style = MaterialTheme.typography.bodyLarge)

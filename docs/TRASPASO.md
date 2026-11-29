@@ -4,6 +4,7 @@ Lo que necesita una sesión nueva (o tras `/clear`) además de `CLAUDE.md`. Mant
 Última actualización: 2026-11-22.
 
 ## 2026-11-29: final del lector
+- Sombra rara bajo la tarjeta (2.10.0, cristal con sombra 3D): era la `liftShadow` del fondo acortado; arreglado con `noShadowOutside` (sin publicar). Brutalista conserva su sombra dura (a la derecha sigue recortada, como antes). 
 - En `main`, sin publicar. `ui/mail/ReaderEnd.kt` (cálculo puro `pageEnd`, test `ReaderEndTest`); `HtmlBody` informa de la posición del WebView antes de cada fotograma. Las páginas anchas encogidas para caber (hueco final encogido) se suben unos dp al llegar al final; caso no cubierto: correo ancho y corto, sin desplazamiento, que termine justo bajo la píldora.
 - Sin probar: móvil real, zoom de pellizco, desplazamiento horizontal con zoom, tarjeta de invitación y adjuntos reales.
 

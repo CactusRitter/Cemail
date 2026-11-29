@@ -15,7 +15,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/`. Lo compartido: `CeKit/doc
 - Posponer (SnoozeWorker.kt); silenciar conversación; darse de baja de listas (data/mail/Unsubscribe.kt)
 
 ## Lectura
-- Final del correo (ui/mail/ReaderEnd.kt): fundido sobre la píldora mientras queda correo; al final la tarjeta se acorta con el desplazamiento y acaba sobre la píldora (HTML y texto plano)
+- Final del correo (ui/mail/ReaderEnd.kt): fundido sobre la píldora mientras queda correo; al final la tarjeta se acorta con el desplazamiento y acaba sobre la píldora (HTML y texto plano), sin la sombra 3D del cristal por fuera (como arriba; la sombra dura de Brutalista se queda)
 - HTML saneado, imágenes incrustadas, bloqueo de imágenes externas (data/gmail/HtmlSanitizer.kt, ui/mail/RichHtml.kt)
 - Adjuntos (ui/mail/AttachmentViews.kt); guardar .eml y ver original; responder, a todos, reenviar
 - Invitaciones .ics (parte text/calendar o adjunto; Gmail, Outlook, IMAP): tarjeta con título, fecha, lugar y «Añadir al calendario» (cualquier app, ACTION_INSERT + extra `com.celander.app.extra.ICS`); canceladas: aviso y, con Celander, «Abrir en Celander» (data/mail/Ics.kt, CalendarParts.kt, ui/mail/InviteCard.kt)

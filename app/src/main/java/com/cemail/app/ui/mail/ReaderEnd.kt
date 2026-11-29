@@ -1,6 +1,8 @@
 package com.cemail.app.ui.mail
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -14,6 +16,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.ce.kit.ui.theme.LocalSkin
 import kotlin.math.roundToInt
 
 /*
@@ -72,6 +75,14 @@ internal fun Modifier.trimBottom(trim: Density.() -> Float): Modifier = layout {
     val placed = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
     layout(placed.width, constraints.maxHeight) { placed.place(0, 0) }
 }
+
+/**
+ * Cuts off whatever the card's background draws outside [shape] (the glass "3D shadow"), so a shortened card ends below
+ * as cleanly as it starts above, where the reader's clip already hides that shadow. The hard shadow of Brutalist is part
+ * of that style and stays.
+ */
+@Composable
+internal fun Modifier.noShadowOutside(shape: Shape): Modifier = if (LocalSkin.current.hardShadow > 0.dp) this else clip(shape)
 
 /** [base] drawn [trim] pixels short of the bottom. */
 private class Trimmed(val base: Shape, val trim: Float) : Shape {
