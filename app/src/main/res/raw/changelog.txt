@@ -1,3 +1,6 @@
+## 2.10.1
+- Reader: at the end of a message there is no longer a second grey shadow peeking out under the card.
+
 ## 2.10.0
 - Calendar invitations: a mail with an invitation (.ics) shows a card with title, date, place and "Add to calendar".
 - Appointments written in the mail ("meeting on Tuesday at 10:00") are recognised on the phone, in English, Spanish and German, and suggested in the same card.

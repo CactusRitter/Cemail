@@ -1,3 +1,6 @@
+## 2.10.1
+- Lector: al final de un mensaje ya no asoma una segunda sombra gris por debajo de la tarjeta.
+
 ## 2.10.0
 - Invitaciones de calendario: un correo con invitación (.ics) muestra una tarjeta con título, fecha, lugar y «Añadir al calendario».
 - Las citas escritas en el correo («reunión el martes a las 10:00») se reconocen en el móvil, en inglés, español y alemán, y se sugieren en la misma tarjeta.

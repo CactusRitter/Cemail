@@ -1,3 +1,6 @@
+## 2.10.1
+- Leseansicht: Am Ende einer Nachricht schaut unter der Karte kein zweiter grauer Schatten mehr hervor.
+
 ## 2.10.0
 - Kalendereinladungen: Eine Mail mit Einladung (.ics) zeigt eine Karte mit Titel, Datum, Ort und „Zum Kalender hinzufügen“.
 - Termine im Mailtext („Treffen am Dienstag um 10:00“) werden auf dem Handy erkannt, auf Englisch, Spanisch und Deutsch, und in derselben Karte vorgeschlagen.
