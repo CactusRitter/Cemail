@@ -1,3 +1,10 @@
+## 2.10.0
+- Kalendereinladungen: Eine Mail mit Einladung (.ics) zeigt eine Karte mit Titel, Datum, Ort und „Zum Kalender hinzufügen“.
+- Termine im Mailtext („Treffen am Dienstag um 10:00“) werden auf dem Handy erkannt, auf Englisch, Spanisch und Deutsch, und in derselben Karte vorgeschlagen.
+- Leser: Die Ausblendung unten erscheint nur noch, solange es mehr zu lesen gibt; am Ende ist die ganze Nachricht über den Schaltflächen sichtbar.
+- Brutalist-Design: Farbiger Text auf den gelben Schaltflächen ist jetzt gut lesbar.
+- Der Testmodus mit Beispielnachrichten ist weg.
+
 ## 2.9.3
 - Benachrichtigungen: Die Schaltflächen sind jetzt Gelesen · Zurückstellen · Löschen, mit Löschen rechts.
 - Benachrichtigungen: Der Nachrichtentext wird bereinigt angezeigt, ohne Links, Markdown, Trennlinien oder „Im Browser ansehen“- und „Abmelden“-Zeilen; bleibt nichts Lesbares übrig, erscheint nur der Betreff.

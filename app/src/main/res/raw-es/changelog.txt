@@ -1,3 +1,10 @@
+## 2.10.0
+- Invitaciones de calendario: un correo con invitación (.ics) muestra una tarjeta con título, fecha, lugar y «Añadir al calendario».
+- Las citas escritas en el correo («reunión el martes a las 10:00») se reconocen en el móvil, en inglés, español y alemán, y se sugieren en la misma tarjeta.
+- Lector: el desvanecido de abajo solo está mientras queda correo por leer; al final todo el mensaje se ve por encima de los botones.
+- Diseño Brutalista: el texto de color sobre los botones amarillos ahora se lee bien.
+- Desaparece el modo de prueba con mensajes de ejemplo.
+
 ## 2.9.3
 - Notificaciones: los botones ahora son Leído · Posponer · Borrar, con Borrar a la derecha.
 - Notificaciones: el texto del mensaje se muestra limpio, sin enlaces, Markdown, líneas separadoras ni líneas de «ver en el navegador» o «darse de baja»; si no queda nada legible, solo se ve el asunto.

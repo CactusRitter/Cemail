@@ -1,3 +1,10 @@
+## 2.10.0
+- Calendar invitations: a mail with an invitation (.ics) shows a card with title, date, place and "Add to calendar".
+- Appointments written in the mail ("meeting on Tuesday at 10:00") are recognised on the phone, in English, Spanish and German, and suggested in the same card.
+- Reader: the fade at the bottom now only shows while there is more to read; at the end the whole message is visible above the buttons.
+- Brutalist design: coloured text on the yellow buttons is now easy to read.
+- The "look around with example messages" test mode is gone.
+
 ## 2.9.3
 - Notifications: the buttons are now Read · Snooze · Delete, with Delete on the right.
 - Notifications: the message text is shown clean, without links, Markdown, separator lines or "view in browser" and "unsubscribe" lines; if nothing readable is left, only the subject shows.
