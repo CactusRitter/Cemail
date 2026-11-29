@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -188,11 +189,11 @@ fun ReadScreen(
     }
 
 
-    // Extra room at the end of the message, so its last lines can be scrolled clear of the reply button. Cleaning a big
+    // Extra room at the end of the message, so it ends inside the card once this is shortened above the pill. Cleaning a big
     // newsletter takes a while: it is done away from the main thread so the screen keeps opening smoothly meanwhile.
     val cleanPage by produceState<String?>(null, mail.id, html, inline) {
         value = if (html.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            HtmlSanitizer.page(HtmlSanitizer.clean(html, inline), 88, HtmlSanitizer.styles(html))
+            HtmlSanitizer.page(HtmlSanitizer.clean(html, inline), PAGE_END_SPACE, HtmlSanitizer.styles(html))
         }
     }
     // The web view (costly to create) is put in place only after the opening animation, which runs with the plain text.
@@ -266,11 +267,12 @@ fun ReadScreen(
             }
             if (invites.isNotEmpty()) InviteCard(invites)
             if (thread.isNotEmpty()) ThreadCard(thread, vm)
+            val cardShape = com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(24.dp))
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(24.dp))),
+                    .clip(cardShape),
             ) {
                 val page = cleanPage
                 when {
@@ -283,24 +285,39 @@ fun ReadScreen(
                         val alpha by androidx.compose.animation.core.animateFloatAsState(
                             if (shown) 1f else 0f, com.ce.kit.ui.glass.glassSpring(), label = "page",
                         )
-                        Box(Modifier.fillMaxSize().glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                        var position by remember(mail.id, darken) { mutableStateOf<PageScroll?>(null) }
+                        // A page too short to scroll gets its shorter card as it fades in.
+                        val end: Density.() -> PageEnd = {
+                            val at = webEnd(position)
+                            at.copy(trim = at.trim * alpha.coerceIn(0f, 1f))
+                        }
+                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.glass(RoundedCornerShape(24.dp), GlassKind.Card))
                         if (page != null && settled) {
-                            Box(Modifier.fillMaxSize().hiddenUnderBottomPill()) {
-                                HtmlBody(page, showImages, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }, darken = darken, onShown = { shown = true }) { }
+                            Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end)) {
+                                HtmlBody(
+                                    page, showImages,
+                                    Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha; translationY = -end().lift },
+                                    darken = darken, onShown = { shown = true }, onPosition = { position = it },
+                                ) { }
                             }
                             // Brutalist: the black frame of the card, which is there before the page loads, stays on top of the page.
                             val look = com.ce.kit.ui.theme.LocalSkin.current
                             if (look.skin == com.ce.kit.ui.theme.Skin.BRUTAL) {
-                                Box(Modifier.fillMaxSize().border(look.edgeWidth, look.edgeColor, look.shape(RoundedCornerShape(24.dp))))
+                                Box(Modifier.fillMaxSize().trimBottom { end().trim }.border(look.edgeWidth, look.edgeColor, cardShape))
                             }
                         }
                     }
-                    else -> Box(
-                        Modifier.fillMaxSize().glass(RoundedCornerShape(24.dp), GlassKind.Card)
-                            .verticalScroll(rememberScrollState()).padding(16.dp),
-                    ) {
-                        // The extra room at the end keeps the last lines clear of the action pill.
-                        Text(mail.body, Modifier.padding(bottom = 88.dp), style = MaterialTheme.typography.bodyLarge)
+                    else -> {
+                        val scroll = rememberScrollState()
+                        val end: Density.() -> PageEnd = {
+                            // Not measured yet: the largest value there is, so the card is whole.
+                            pageEnd(scroll.value.toFloat(), scroll.maxValue.toFloat(), PAGE_HIDDEN_BOTTOM.toPx(), PAGE_FADE_BOTTOM.toPx())
+                        }
+                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                        Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end).verticalScroll(scroll).padding(16.dp)) {
+                            // The extra room at the end keeps the last lines inside the shortened card.
+                            Text(mail.body, Modifier.fillMaxWidth().padding(bottom = PAGE_END_SPACE.dp), style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
                 }
             }
@@ -592,15 +609,34 @@ private fun AttachmentsPopup(messageId: Long, attachments: List<com.cemail.app.d
     }
 }
 
+/** A web view that tells where its page is scrolled to, before each frame (a few numbers, nothing is captured). */
+private class PageWebView(context: android.content.Context) : WebView(context) {
+    fun reportPosition(report: (PageScroll) -> Unit) {
+        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
+            // Nothing to tell until there is a page.
+            if (contentHeight > 0 && height > 0) {
+                @Suppress("DEPRECATION")
+                report(PageScroll(scrollY, (computeVerticalScrollRange() - computeVerticalScrollExtent()).coerceAtLeast(0), scale))
+            }
+            true
+        }
+        addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) = viewTreeObserver.addOnPreDrawListener(listener)
+            override fun onViewDetachedFromWindow(v: android.view.View) = viewTreeObserver.removeOnPreDrawListener(listener)
+        })
+    }
+}
+
 /**
  * Shows sanitized email HTML. JavaScript is off, files and content providers are unreachable, remote images
  * stay blocked until [showImages], and links open in the browser instead of inside the message view.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun HtmlBody(page: String, showImages: Boolean, modifier: Modifier, darken: Boolean = false, hidden: Boolean = false, onShown: () -> Unit = {}, onScroll: (Int) -> Unit) {
+fun HtmlBody(page: String, showImages: Boolean, modifier: Modifier, darken: Boolean = false, hidden: Boolean = false, onShown: () -> Unit = {}, onPosition: ((PageScroll) -> Unit)? = null, onScroll: (Int) -> Unit) {
     val currentOnScroll by rememberUpdatedState(onScroll)
     val currentOnShown by rememberUpdatedState(onShown)
+    val currentOnPosition by rememberUpdatedState(onPosition)
     val darkPage = MaterialTheme.colorScheme.surface.toArgb()
     // The WebView only darkens a page when its own theme is a dark one, so it gets one that says so (whatever the
     // system is set to), and is made again when this changes.
@@ -609,7 +645,8 @@ fun HtmlBody(page: String, showImages: Boolean, modifier: Modifier, darken: Bool
         modifier = modifier,
         factory = { ctx ->
             val theme = if (darken) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar
-            WebView(android.view.ContextThemeWrapper(ctx, theme)).apply {
+            PageWebView(android.view.ContextThemeWrapper(ctx, theme)).apply {
+                reportPosition { currentOnPosition?.invoke(it) }
                 settings.javaScriptEnabled = false
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
@@ -774,19 +811,3 @@ private fun PlaceChip(icon: ImageVector, text: String, clickLabel: String?, onCl
 
 /** Alpha of the opacity floor under the reader's pills (a safety net: the page is already hidden under the bottom pill). */
 private const val PILL_FLOOR = 0.3f
-
-/** The page is fully hidden under the bottom pill (it is 64dp tall plus its margin) and fades in over the next 28dp above it. */
-private val PAGE_HIDDEN_BOTTOM = 72.dp
-private val PAGE_FADE_BOTTOM = 28.dp
-
-private fun Modifier.hiddenUnderBottomPill(): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val h = size.height
-        val hold = (PAGE_HIDDEN_BOTTOM.toPx() / h).coerceIn(0f, 1f)
-        val ramp = ((PAGE_HIDDEN_BOTTOM + PAGE_FADE_BOTTOM).toPx() / h).coerceIn(hold, 1f)
-        drawRect(
-            androidx.compose.ui.graphics.Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color.Black, 1f - ramp to androidx.compose.ui.graphics.Color.Black, 1f - hold to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Transparent),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-    }

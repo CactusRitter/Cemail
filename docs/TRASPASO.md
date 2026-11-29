@@ -3,6 +3,10 @@
 Lo que necesita una sesión nueva (o tras `/clear`) además de `CLAUDE.md`. Mantener al día al cerrar cada bloque.
 Última actualización: 2026-11-22.
 
+## 2026-11-29: final del lector
+- En `main`, sin publicar. `ui/mail/ReaderEnd.kt` (cálculo puro `pageEnd`, test `ReaderEndTest`); `HtmlBody` informa de la posición del WebView antes de cada fotograma. Las páginas anchas encogidas para caber (hueco final encogido) se suben unos dp al llegar al final; caso no cubierto: correo ancho y corto, sin desplazamiento, que termine justo bajo la píldora.
+- Sin probar: móvil real, zoom de pellizco, desplazamiento horizontal con zoom, tarjeta de invitación y adjuntos reales.
+
 ## 2026-11-27: recorrido Cemail -> Celander probado en emulador
 - Con `com.celander.app` (rama de Celander con 3083c2d): .ics nuevo se revisa y guarda; mismo UID actualiza; CANCEL permite borrar; cita del texto llega con título, fecha y hora; al cerrar se vuelve a Cemail. Sin fallos que corregir.
 - Google Calendar no se pudo probar: en el emulador pide iniciar sesión (no hay cuenta).
