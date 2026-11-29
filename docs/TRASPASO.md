@@ -13,7 +13,7 @@ Lo que necesita una sesión nueva (o tras `/clear`) además de `CLAUDE.md`. Mant
 
 ## Cierre de bloque 2026-11-27 (2): citas escritas en el texto
 - En `main`, sin publicar. Reglas y límites en `docs/FUNCIONES.md`.
-- Fallos conocidos de ML Kit en las pruebas: «Treffen am 5.12. um 18:30 Uhr» no reconoce «5.12.» (no sale nada); «lunes de 16:00 a 17:30» sale 16:00–17:00; en español «el 12/03» sin año no sale (ML Kit lo lee como mes y año). Corregidos en código: «9 de la noche», «day after tomorrow», «viernes que viene» dicho en viernes, y en inglés d/m sin año (`Appointments.dayMonth`; con año basta `en-GB` en ML Kit).
+- Corregido en código lo que ML Kit no lee: «9 de la noche», «day after tomorrow», «viernes que viene» dicho en viernes, d/m sin año en los tres idiomas (`Appointments.dayMonth`; con año basta `en-GB` en ML Kit), tramos horarios y horarios de apertura. Comprobado el 2026-11-29 en emulador con ML Kit real (llamando a `TextDates.find` desde una prueba instrumentada temporal, instalada con `am instrument`; sin mirar la tarjeta en pantalla).
 - Sin probar: correos reales, cabeceras List-Unsubscribe reales, sin red en la primera descarga.
 
 ## Cierre de bloque 2026-11-27: invitaciones .ics

@@ -47,12 +47,8 @@ object TextDates {
                         hasTime = date.dateTimeGranularity >= DateTimeEntity.GRANULARITY_HOUR,
                     )
                 }
-                // The locale above only counts for dates with a year: "12/03" is read as a month of 2003.
-                if (model == EntityExtractorOptions.ENGLISH) {
-                    Appointments.dayMonth(text, found, sent, ZoneId.systemDefault())
-                } else {
-                    found
-                }
+                // The locale above only counts for dates with a year: "12/03" is read as a month of 2003, "5.12." not at all.
+                Appointments.dayMonth(text, found, sent, ZoneId.systemDefault(), language)
             } finally {
                 extractor.close()
             }

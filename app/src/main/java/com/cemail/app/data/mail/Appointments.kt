@@ -2,11 +2,22 @@ package com.cemail.app.data.mail
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** A date or time found in a text (by ML Kit), with where it was written. */
-data class FoundDate(val from: Int, val to: Int, val millis: Long, val hasTime: Boolean)
+/**
+ * A date or time found in a text (by ML Kit), with where it was written. [endMillis] and [hourOnly] are set for a time
+ * range read here ("de 16:00 a 17:30"): its end, and whether it came without a day.
+ */
+data class FoundDate(
+    val from: Int,
+    val to: Int,
+    val millis: Long,
+    val hasTime: Boolean,
+    val endMillis: Long? = null,
+    val hourOnly: Boolean = false,
+)
 
 /**
  * Decides which dates written in a message look like an appointment. Deliberately strict: a missed suggestion is
@@ -93,28 +104,49 @@ object Appointments {
     private val TIME_ONLY = regex("""((um|at|a las|a la|sobre las|gegen|ab)\s+)?\d{1,2}([:.h]\d{2})?\s*(uhr|a\.?\s?m\.?|p\.?\s?m\.?|h|horas)?[.,]?""")
     private const val SAME_PHRASE = 80
 
-    /**
-     * A day/month without year, in English: only after "on", "date:" or a weekday, or right before an hour, so that
-     * "24/7" or "rated 5/10" are not days.
-     */
-    private val DAY_MONTH = regex("""(?<![\p{L}\d/.])(\d{1,2})/(\d{1,2})(?![\p{L}\d/]|[.,:]\d)""")
-    private val DATE_BEFORE = regex("""(?<!\p{L})(on( the)?|date:?|(mon|tues|wednes|thurs|fri|satur|sun)day,?( the)?)\s+$""")
-    private val HOUR_AFTER = regex("""^,?\s+(at\s+\d|\d{1,2}(:\d{2}|\s?[ap]\.?m(?!\p{L})))""")
-    private const val JUST_PAST = 60L
-    private val SAME_DAY = regex("""^,?\s*(the\s+)?$""")
+    /** How a day and month without year are written in a language, and what must be around them to be a date. */
+    private class DayMonth(val written: Regex, val before: Regex, val hourAfter: Regex)
+
+    private val SLASH = regex("""(?<![\p{L}\d/.])(\d{1,2})/(\d{1,2})(?![\p{L}\d/]|[.,:]\d)""")
 
     /**
-     * ML Kit reads "12/03" as December 2003 whatever the locale, so those days are read here: day first, and the next
-     * time that day comes after [sent] (one just gone by stays in the past, and is not suggested).
+     * Only after a word like "on" or a weekday, or right before an hour, so that "24/7", "rated 5/10" or "Version 2.5"
+     * are not days.
      */
-    fun dayMonth(text: String, dates: List<FoundDate>, sent: Long, zone: ZoneId): List<FoundDate> {
+    private val DAY_MONTHS = mapOf(
+        "en" to DayMonth(
+            SLASH,
+            regex("""(?<!\p{L})(on( the)?|date:?|(mon|tues|wednes|thurs|fri|satur|sun)day,?( the)?)\s+$"""),
+            regex("""^,?\s+((at|from)\s+\d|\d{1,2}(:\d{2}|\s?[ap]\.?m(?!\p{L})))"""),
+        ),
+        "es" to DayMonth(
+            SLASH,
+            regex("""(?<!\p{L})(el( d[ií]a)?|d[ií]a|fecha:?|(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo),?( d[ií]a)?)\s+$"""),
+            regex("""^,?\s+((a|de|desde|sobre|hacia) las?\s+\d|de\s+\d{1,2}[:h]\d{2}|\d{1,2}([:h]\d{2}|\s?h(?!\p{L})))"""),
+        ),
+        // "5.12.", "5.12" and "5/12".
+        "de" to DayMonth(
+            regex("""(?<![\p{L}\d/.,])(\d{1,2})[./](\d{1,2})\.?(?![\p{L}\d/]|[.,:]\d|\s?(uhr|€|%|(eur|euro|ghz|mm|cm|kg|mio)(?!\p{L})))"""),
+            regex("""(?<!\p{L})(am|den|dem|zum|datum:?|(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag),?( den| dem)?)\s+$"""),
+            regex("""^,?\s*((um|ab|von|gegen)\s+\d|\d{1,2}(:\d{2}|\s?uhr))"""),
+        ),
+    )
+    private const val JUST_PAST = 60L
+    private val SAME_DAY = regex("""^,?\s*((the|el( d[ií]a)?|d[ií]a|den|dem)\s+)?$""")
+
+    /**
+     * ML Kit reads "12/03" as December 2003 whatever the locale, and misses "5.12.", so those days are read here: day
+     * first, and the next time that day comes after [sent] (one just gone by stays in the past, and is not suggested).
+     */
+    fun dayMonth(text: String, dates: List<FoundDate>, sent: Long, zone: ZoneId, language: String = "en"): List<FoundDate> {
+        val rules = DAY_MONTHS[language] ?: DAY_MONTHS.getValue("en")
         val sentDay = Instant.ofEpochMilli(sent).atZone(zone).toLocalDate()
         var result = dates
-        for (match in DAY_MONTH.findAll(text)) {
+        for (match in rules.written.findAll(text)) {
             val from = match.range.first
             val to = match.range.last + 1
-            if (!DATE_BEFORE.containsMatchIn(text.substring(maxOf(0, from - 20), from)) &&
-                !HOUR_AFTER.containsMatchIn(text.substring(to, minOf(text.length, to + 12)))
+            if (!rules.before.containsMatchIn(text.substring(maxOf(0, from - 20), from)) &&
+                !rules.hourAfter.containsMatchIn(text.substring(to, minOf(text.length, to + 14)))
             ) {
                 continue
             }
@@ -126,8 +158,8 @@ object Appointments {
             val overlapping = result.filter {
                 (it.from < to && it.to > from) || (!it.hasTime && it.to <= from && SAME_DAY.matches(text.substring(it.to, from)))
             }
-            // An hour found together with the date is kept.
-            val timed = overlapping.firstOrNull { it.hasTime }
+            // An hour found together with the date is kept (not one that is the date itself misread as an hour).
+            val timed = overlapping.firstOrNull { it.hasTime && (it.from < from || it.to > to) }
             val read = if (timed == null) {
                 FoundDate(from, to, date.atStartOfDay(zone).toInstant().toEpochMilli(), false)
             } else {
@@ -139,18 +171,129 @@ object Appointments {
         return result
     }
 
+    /** One side of a time range: hour, minutes, am/pm and unit. */
+    private const val CLOCK = """(\d{1,2})(?:([:.h])(\d{2}))?(\s?[ap]\.?\s?m(?!\p{L})\.?)?(\s?(?:uhr|hrs|horas|h)(?!\p{L}))?"""
+
+    /** "de 16:00 a 17:30", "16:00-17:30", "from 4pm to 5.30pm", "von 16 bis 17:30 Uhr". */
+    private val RANGE = regex(
+        """(?<![\p{L}\d/.,:$€-])(?:(from|between|von|zwischen|desde|de|entre)\s+)?(las?\s+)?""" + CLOCK +
+            """(?:\s*[-–—]\s*|\s+(to|until|till|bis|hasta|a|and|und|y)\s+)(las?\s+)?""" + CLOCK +
+            """(\s+(?:de la (?:mañana|tarde|noche)|in the (?:morning|afternoon|evening)))?(?![\p{L}\d/%€$]|[.,:-]\d)""",
+    )
+
+    private class Range(val from: Int, val to: Int, val start: LocalTime, val end: LocalTime)
+
+    private fun range(match: MatchResult): Range? {
+        val g = match.groupValues
+        val prefix = g[1].lowercase()
+        val ampm1 = g[6].trim().take(1).lowercase()
+        val ampm2 = g[13].trim().take(1).lowercase()
+        val units = listOf(g[7], g[14]).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val part = g[15].lowercase()
+        // "and" joins a range only after "between".
+        if (g[8].lowercase() in setOf("and", "und", "y") && prefix !in setOf("between", "zwischen", "entre")) return null
+        var first = g[3].toInt()
+        var second = g[10].toInt()
+        // Something must say these are hours, and not versions, prices, ages or page numbers.
+        val clear = g[4] == ":" || g[11] == ":" || ampm1.isNotEmpty() || ampm2.isNotEmpty() || "uhr" in units ||
+            (units.isNotEmpty() && first >= 7) || (g[2].isNotEmpty() && g[9].isNotEmpty()) ||
+            (prefix.isNotEmpty() && part.isNotEmpty())
+        if (!clear) return null
+        val minute1 = g[5].ifEmpty { "0" }.toInt()
+        val minute2 = g[12].ifEmpty { "0" }.toInt()
+        if (first > 23 || second > 23 || minute1 > 59 || minute2 > 59) return null
+        fun pm(hour: Int) = hour % 12 + 12
+        if (ampm1.isNotEmpty() || ampm2.isNotEmpty()) {
+            if ((ampm1.isNotEmpty() && first > 12) || (ampm2.isNotEmpty() && second > 12)) return null
+            val written = first
+            if (ampm2 == "p") second = pm(second) else if (ampm2 == "a") second %= 12
+            when {
+                ampm1 == "p" -> first = pm(first)
+                ampm1 == "a" -> first %= 12
+                // "4-5pm" is all afternoon; "11-1pm" starts in the morning.
+                ampm2 == "p" && written <= 12 && pm(written) <= second -> first = pm(written)
+            }
+            if (ampm1 == "p" && ampm2.isEmpty() && second <= 12) second = pm(second)
+        } else if (listOf("tarde", "noche", "afternoon", "evening").any { it in part }) {
+            if (first in 1..11) first += 12
+            if (second in 1..11) second += 12
+        }
+        val start = LocalTime.of(first, minute1)
+        val end = LocalTime.of(second, minute2)
+        // Only an evening may run into the next day.
+        if (!end.isAfter(start) && !(first >= 18 && second <= 6)) return null
+        return Range(match.range.first, match.range.last + 1, start, end)
+    }
+
+    /** What may be around a range in a date found by ML Kit without naming a day. */
+    private val NO_DAY = regex("""^[\s,;:.-]*((um|ab|gegen|von|from|at|de|a las|las|uhr|horas|h)[\s.,]*)?$""")
+
+    /** The hours ML Kit found in each time range become one, with its start and its end. */
+    private fun ranged(text: String, dates: List<FoundDate>, sent: Long, zone: ZoneId): List<FoundDate> {
+        var result = dates
+        for (range in RANGE.findAll(text).mapNotNull(::range)) {
+            val overlapping = result.filter { it.from < range.to && it.to > range.from }
+            fun namesDay(d: FoundDate) =
+                !NO_DAY.matches(text.substring(d.from, maxOf(d.from, range.from))) ||
+                    !NO_DAY.matches(text.substring(minOf(d.to, range.to), d.to))
+            val withDay = overlapping.filter(::namesDay)
+            // A day and an hour found as one ("el martes de 16:00") give the day; otherwise it is joined later.
+            val timed = withDay.firstOrNull { it.hasTime }
+            val day = Instant.ofEpochMilli(timed?.millis ?: sent).atZone(zone).toLocalDate()
+            val endDay = if (range.end.isAfter(range.start)) day else day.plusDays(1)
+            val read = FoundDate(
+                from = minOf(timed?.from ?: range.from, range.from),
+                to = maxOf(timed?.to ?: range.to, range.to),
+                millis = day.atTime(range.start).atZone(zone).toInstant().toEpochMilli(),
+                hasTime = true,
+                endMillis = endDay.atTime(range.end).atZone(zone).toInstant().toEpochMilli(),
+                hourOnly = timed == null,
+            )
+            // A day alone that reaches into the range stays, cut short, to be joined with it.
+            val days = if (timed != null) {
+                emptyList()
+            } else {
+                withDay.filter { it.from < range.from }.map { it.copy(to = minOf(it.to, range.from)) }
+            }
+            result = result - overlapping.toSet() + days + read
+        }
+        return result
+    }
+
+    private const val WEEKDAY = """(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|mo|di|mi|do|fr|sa|so|""" +
+        """monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|""" +
+        """lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?)"""
+
+    /** A line about when a place is open, not about meeting up. */
+    private val OPENING_HOURS = regex(
+        """(?<!\p{L})(""" + WEEKDAY + """\.?(\s*[-–—]\s*|\s+(bis|to|through|a)\s+)""" + WEEKDAY + """(?!\p{L})|""" +
+            """[oö]ffnungszeiten|ge[oö]ffnet|sprechzeiten|sprechstunden|b[uü]rozeiten|t[aä]glich|werktags|montags|""" +
+            """opening (hours|times)|office hours|business hours|we(’|')?re open|we are open|""" +
+            """horarios? de (atenci[oó]n|apertura|oficina)|abierto|abrimos|de lunes a)""",
+    )
+
+    private fun openingHours(text: String, from: Int, to: Int): Boolean {
+        val start = text.lastIndexOf('\n', from) + 1
+        val end = text.indexOf('\n', to).let { if (it < 0) text.length else it }
+        // A heading on the line before counts too ("Öffnungszeiten:").
+        val before = text.substring(0, maxOf(0, start - 1)).substringAfterLast('\n').trim()
+        return OPENING_HOURS.containsMatchIn(text.substring(start, end)) ||
+            (before.endsWith(":") && OPENING_HOURS.containsMatchIn(before))
+    }
+
     /**
      * "am Dienstag um 10 Uhr" is often found as a day and an hour apart: they become one moment. An hour with no day
      * written near it is dropped, as which day it means would be a guess.
      */
     private fun joined(text: String, dates: List<FoundDate>, zone: ZoneId): List<FoundDate> {
         fun isDay(d: FoundDate) = !d.hasTime
-        fun isHour(d: FoundDate) = d.hasTime && TIME_ONLY.matches(text.substring(d.from, d.to).trim())
+        fun isHour(d: FoundDate) = d.hourOnly || d.hasTime && TIME_ONLY.matches(text.substring(d.from, d.to).trim())
         fun combined(day: FoundDate, hour: FoundDate): FoundDate {
             val at = Instant.ofEpochMilli(day.millis).atZone(zone).toLocalDate()
                 .atTime(Instant.ofEpochMilli(hour.millis).atZone(zone).toLocalTime())
                 .atZone(zone).toInstant().toEpochMilli()
-            return FoundDate(minOf(day.from, hour.from), maxOf(day.to, hour.to), at, true)
+            val end = hour.endMillis?.let { at + (it - hour.millis) }
+            return FoundDate(minOf(day.from, hour.from), maxOf(day.to, hour.to), at, true, end)
         }
         val sorted = dates.sortedBy { it.from }
         val used = HashSet<FoundDate>()
@@ -184,7 +327,8 @@ object Appointments {
         if (at.toLocalDate() == sentDay && COMING.containsMatchIn(text.substring(date.from, minOf(text.length, date.to + 12)))) {
             at = at.plusDays(7)
         }
-        return date.copy(millis = at.toInstant().toEpochMilli())
+        val millis = at.toInstant().toEpochMilli()
+        return date.copy(millis = millis, endMillis = date.endMillis?.let { it + (millis - date.millis) })
     }
 
     /** The events to propose for [dates] found in [text] (the [ownText] of a message sent at [sent]). */
@@ -194,11 +338,11 @@ object Appointments {
         if (NOT_AN_APPOINTMENT.containsMatchIn(title)) return emptyList()
         val sentDay = Instant.ofEpochMilli(sent).atZone(zone).toLocalDate()
         val valid = dates.filter { it.from >= 0 && it.to <= text.length && it.from < it.to }
-        val found = joined(text, valid, zone).map { adjusted(text, it, sent, zone) }.filter { date ->
+        val found = joined(text, ranged(text, valid, sent, zone), zone).map { adjusted(text, it, sent, zone) }.filter { date ->
             val near = around(text, date.from, date.to)
             val day = Instant.ofEpochMilli(date.millis).atZone(zone).toLocalDate()
             val future = if (date.hasTime) date.millis > sent else !day.isBefore(sentDay)
-            future && date.millis - sent < MAX_AHEAD &&
+            future && date.millis - sent < MAX_AHEAD && !openingHours(text, date.from, date.to) &&
                 (subjectCue || CUE.containsMatchIn(near)) && !NOT_AN_APPOINTMENT.containsMatchIn(near)
         }
         fun day(date: FoundDate) = Instant.ofEpochMilli(date.millis).atZone(zone).toLocalDate()
@@ -212,7 +356,7 @@ object Appointments {
                 val start = if (date.hasTime) date.millis else day(date).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
                 IcsEvent(
                     title = title, location = "", description = "", startMillis = start,
-                    endMillis = start + if (date.hasTime) HOUR else DAY, allDay = !date.hasTime,
+                    endMillis = date.endMillis ?: (start + if (date.hasTime) HOUR else DAY), allDay = !date.hasTime,
                     rrule = null, uid = null, recurrenceId = null, cancelled = false,
                 )
             }

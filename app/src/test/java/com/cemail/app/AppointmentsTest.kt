@@ -134,6 +134,105 @@ class AppointmentsTest {
         assertEquals(at("2027-03-12T09:00:00Z"), Appointments.dayMonth(text, listOf(wrong), sent, madrid).single().millis)
     }
 
+    /** Dates as dayMonth reads them, with the hour ML Kit would find. */
+    private fun numeric(language: String, text: String, hour: String): List<Long> {
+        val time = found(text, hour, at("2026-11-27T17:00:00Z"))
+        val dates = Appointments.dayMonth(text, listOf(time), sent, madrid, language)
+        return suggest(text, *dates.toTypedArray()).map { it.startMillis }
+    }
+
+    @Test
+    fun spanishAndGermanNumericDatesWithoutYear() {
+        val march = at("2027-03-12T17:00:00Z")
+        val december = at("2026-12-05T17:00:00Z")
+        assertEquals(listOf(march), numeric("es", "Reunión el 12/03 a las 18:00.", "a las 18:00"))
+        assertEquals(listOf(december), numeric("es", "Quedamos el sábado 5/12, a las 18:00.", "a las 18:00"))
+        assertEquals(listOf(december), numeric("es", "Cena: 5/12 a las 18:00", "a las 18:00"))
+        for (text in listOf("Treffen am 5.12. um 18:00", "Treffen am 5.12 um 18:00", "Treffen am 5/12 um 18:00", "Treffen 5.12., um 18:00")) {
+            assertEquals(text, listOf(december), numeric("de", text, "um 18:00"))
+        }
+        // The date alone is a whole day.
+        val day = Appointments.dayMonth("Die Feier ist am 5.12.", emptyList(), sent, madrid, "de").single()
+        assertEquals(at("2026-12-04T23:00:00Z"), day.millis)
+        for ((language, text) in listOf(
+            "es" to "reunión: soporte 24/7", "es" to "la clase tiene un 5/10", "es" to "versión 2.5 para la reunión",
+            "de" to "Termin: Version 2.5 ist da", "de" to "Kurs für 3.50 Euro", "de" to "am 3.5 GHz Treffen",
+            "de" to "Treffen um 9.12 Uhr", "de" to "siehe Punkt 3.2. im Termin", "de" to "Termin am 5.12.2026",
+        )) {
+            assertEquals(text, emptyList<FoundDate>(), Appointments.dayMonth(text, emptyList(), sent, madrid, language))
+        }
+    }
+
+    private fun spans(text: String, vararg dates: FoundDate) = suggest(text, *dates).map { it.startMillis to it.endMillis }
+
+    private fun dayOn(text: String, part: String) = found(text, part, at("2026-11-30T23:00:00Z"), time = false)
+
+    @Test
+    fun timeRangesGiveStartAndEnd() {
+        val expected = listOf(at("2026-12-01T15:00:00Z") to at("2026-12-01T16:30:00Z"))
+        for ((text, day) in listOf(
+            "Reunión el martes de 16:00 a 17:30." to "el martes",
+            "Reunión el martes de las 16 a las 17:30." to "el martes",
+            "Reunión el martes, 16:00-17:30." to "el martes",
+            "Reunión el martes de 4 a 5:30 de la tarde." to "el martes",
+            "Meeting on Tuesday from 4pm to 5.30pm." to "on Tuesday",
+            "Meeting on Tuesday 4:00 - 5:30pm." to "on Tuesday",
+            "Meeting on Tuesday between 4 and 5.30pm." to "on Tuesday",
+            "Treffen am Dienstag von 16 bis 17:30 Uhr." to "am Dienstag",
+            "Treffen am Dienstag, 16.00–17.30 Uhr." to "am Dienstag",
+            "Treffen von 16 bis 17:30 Uhr am Dienstag." to "am Dienstag",
+        )) {
+            assertEquals(text, expected, spans(text, dayOn(text, day)))
+        }
+        // Whatever ML Kit makes of the hours: apart, together, or with the day.
+        val text = "Reunión el martes de 16:00 a 17:30."
+        val day = dayOn(text, "el martes")
+        val start = found(text, "16:00", at("2026-11-27T15:00:00Z"))
+        val end = found(text, "a 17:30", at("2026-11-27T16:30:00Z"))
+        assertEquals(expected, spans(text, day, start, end))
+        assertEquals(expected, spans(text, day, found(text, "de 16:00 a 17:30", at("2026-11-27T15:00:00Z"))))
+        assertEquals(expected, spans(text, found(text, "el martes de 16:00", at("2026-12-01T15:00:00Z"))))
+        // A numeric date with a range.
+        val numbered = "Reunión el 1/12 de 16:00 a 17:30."
+        val dates = Appointments.dayMonth(numbered, emptyList(), sent, madrid, "es")
+        assertEquals(expected, spans(numbered, *dates.toTypedArray()))
+        val afternoon = "Reunión el martes de 4 a 5 de la tarde."
+        assertEquals(
+            listOf(at("2026-12-01T15:00:00Z") to at("2026-12-01T16:00:00Z")),
+            spans(afternoon, dayOn(afternoon, "el martes")),
+        )
+        // Without a day the range is dropped.
+        assertTrue(spans("Reunión de 16:00 a 17:30.").isEmpty())
+    }
+
+    @Test
+    fun whatIsNotARangeSetsNoEnd() {
+        for ((text, day) in listOf(
+            "Reunión el martes, de 3 a 5 personas" to "el martes",
+            "Meeting on Tuesday about versions 1.2-1.5" to "on Tuesday",
+            "Meeting on Tuesday, pages 16-17" to "on Tuesday",
+            "Kurs am Dienstag, 16.00-17.50 Euro" to "am Dienstag",
+            "Clase el martes, dura de 2 a 3 horas" to "el martes",
+        )) {
+            assertTrue(text, suggest(text, dayOn(text, day)).single().allDay)
+        }
+        val text = "Reunión el martes a las 10:00."
+        assertEquals(tuesday + 3_600_000, suggest(text, found(text, "el martes a las 10:00")).single().endMillis)
+    }
+
+    @Test
+    fun openingHoursAreNotSuggested() {
+        for ((text, part) in listOf(
+            "Besuch uns: Montag bis Freitag von 9 bis 18 Uhr." to "Freitag",
+            "Termine nach Absprache, Mo.-Fr. 9-18 Uhr" to "Fr",
+            "Öffnungszeiten:\nDienstag 9-18 Uhr, kommt zu Besuch" to "Dienstag",
+            "Visit us, opening hours on Tuesday 9am-6pm" to "on Tuesday",
+            "Te esperamos de lunes a viernes de 9:00 a 18:00" to "viernes",
+        )) {
+            assertTrue(text, suggest(text, dayOn(text, part)).isEmpty())
+        }
+    }
+
     @Test
     fun language() {
         assertEquals("es", Appointments.language("Hola, nos vemos el martes para la cena", "en"))
