@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+
+## 2.10.2 — 2026-11-30
 - Lector en Brutalista: la sombra dura de la tarjeta del correo ya no sale cortada por la derecha; recorre todo el lado y el borde de abajo (al abrir, al desplazarse, al final y en correos cortos), con el mismo desplazamiento y las mismas esquinas que la píldora de botones.
 
 ## 2.10.1 — 2026-11-29

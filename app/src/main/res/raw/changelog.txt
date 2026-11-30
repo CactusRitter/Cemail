@@ -1,3 +1,6 @@
+## 2.10.2
+- Brutalist design: in the reader, the card's hard shadow is no longer cut off on the right.
+
 ## 2.10.1
 - Reader: at the end of a message there is no longer a second grey shadow peeking out under the card.
 

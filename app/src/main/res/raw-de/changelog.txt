@@ -1,3 +1,6 @@
+## 2.10.2
+- Brutalistisches Design: In der Leseansicht ist der harte Schatten der Karte rechts nicht mehr abgeschnitten.
+
 ## 2.10.1
 - Leseansicht: Am Ende einer Nachricht schaut unter der Karte kein zweiter grauer Schatten mehr hervor.
 

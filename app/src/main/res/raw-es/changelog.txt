@@ -1,3 +1,6 @@
+## 2.10.2
+- Diseño Brutalista: en el lector, la sombra de la tarjeta ya no sale cortada por la derecha.
+
 ## 2.10.1
 - Lector: al final de un mensaje ya no asoma una segunda sombra gris por debajo de la tarjeta.
 
