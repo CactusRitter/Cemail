@@ -267,17 +267,19 @@ fun ReadScreen(
             }
             if (invites.isNotEmpty()) InviteCard(invites)
             if (thread.isNotEmpty()) ThreadCard(thread, vm)
-            val cardShape = com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(24.dp))
+            val corners = RoundedCornerShape(readerCorner())
+            val drop = readerElevation()
+            val cardShape = com.ce.kit.ui.theme.LocalSkin.current.shape(corners)
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(cardShape),
+                    .noShadowOutside(cardShape),
             ) {
                 val page = cleanPage
                 when {
                     // Still reading it from the phone (a moment): an empty card, never a flash of the wrong content.
-                    loaded == null -> Box(Modifier.fillMaxSize().glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                    loaded == null -> Box(Modifier.fillMaxSize().glass(corners, GlassKind.Card, elevation = drop))
                     // A message with HTML is not shown as plain text first: the card stays empty until the page is
                     // drawn, then the page fades in over it.
                     html.isNotBlank() -> {
@@ -291,7 +293,7 @@ fun ReadScreen(
                             val at = webEnd(position)
                             at.copy(trim = at.trim * alpha.coerceIn(0f, 1f))
                         }
-                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(corners, GlassKind.Card, elevation = drop))
                         if (page != null && settled) {
                             Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end)) {
                                 HtmlBody(
@@ -313,7 +315,7 @@ fun ReadScreen(
                             // Not measured yet: the largest value there is, so the card is whole.
                             pageEnd(scroll.value.toFloat(), scroll.maxValue.toFloat(), PAGE_HIDDEN_BOTTOM.toPx(), PAGE_FADE_BOTTOM.toPx())
                         }
-                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(RoundedCornerShape(24.dp), GlassKind.Card))
+                        Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(corners, GlassKind.Card, elevation = drop))
                         Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end).verticalScroll(scroll).padding(16.dp)) {
                             // The extra room at the end keeps the last lines inside the shortened card.
                             Text(mail.body, Modifier.fillMaxWidth().padding(bottom = PAGE_END_SPACE.dp), style = MaterialTheme.typography.bodyLarge)

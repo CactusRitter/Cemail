@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ce.kit.ui.theme.LocalSkin
@@ -77,9 +78,20 @@ internal fun Modifier.trimBottom(trim: Density.() -> Float): Modifier = layout {
 }
 
 /**
- * Cuts off whatever the card's background draws outside [shape] (the glass "3D shadow"), so a shortened card ends below
- * as cleanly as it starts above, where the reader's clip already hides that shadow. The hard shadow of Brutalist is part
- * of that style and stays.
+ * With a hard shadow (Brutalist) the reader's card is a slab like the bottom pill: the same corners and the same drop,
+ * down and to the end, along its whole side. The other looks keep their card.
+ */
+@Composable
+internal fun readerCorner(): Dp = if (LocalSkin.current.hardShadow > 0.dp) 28.dp else 24.dp
+
+/** The pill's elevation, which CeKit turns into its deeper hard shadow; none in the other looks (glass would add a shadow). */
+@Composable
+internal fun readerElevation(): Dp = if (LocalSkin.current.hardShadow > 0.dp) 10.dp else 0.dp
+
+/**
+ * Cuts off whatever is drawn outside [shape] (the glass "3D shadow"), so a shortened card ends below as cleanly as it
+ * starts above. Used on the card's background and on the whole reader card. A hard shadow is part of its style and is
+ * not cut.
  */
 @Composable
 internal fun Modifier.noShadowOutside(shape: Shape): Modifier = if (LocalSkin.current.hardShadow > 0.dp) this else clip(shape)

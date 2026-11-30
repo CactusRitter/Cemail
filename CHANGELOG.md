@@ -4,6 +4,7 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Lector en Brutalista: la sombra dura de la tarjeta del correo ya no sale cortada por la derecha; recorre todo el lado y el borde de abajo (al abrir, al desplazarse, al final y en correos cortos), con el mismo desplazamiento y las mismas esquinas que la píldora de botones.
 
 ## 2.10.1 — 2026-11-29
 - Lector (cristal con sombra 3D): al final de un correo largo, y en los cortos, ya no asoma debajo de la tarjeta una segunda capa gris con tiras a los lados (era la sombra del fondo de la tarjeta acortada, recortada a medias): el borde de abajo se ve como el de arriba. El fundido mientras queda correo no cambia, y en Brutalista la sombra desplazada se mantiene.
