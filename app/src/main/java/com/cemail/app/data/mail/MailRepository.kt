@@ -56,6 +56,12 @@ interface MailRepository {
     suspend fun refreshLabel(labelId: String): Boolean = true
 
     /**
+     * Fetches the newest archived messages now, also those of labels that do not sync on their own (Gmail), so the
+     * Archive and those labels show the same mail. false if it failed.
+     */
+    suspend fun refreshArchive(): Boolean = true
+
+    /**
      * The whole message (text and HTML). The list holds only the start of each text, so what is opened is
      * read from here. null if it is gone.
      */

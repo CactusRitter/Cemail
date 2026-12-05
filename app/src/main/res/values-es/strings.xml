@@ -407,7 +407,7 @@
     <string name="account_sync_body">Cada cuánto se comprueba esta cuenta por sí sola. «General» sigue Ajustes → Notificaciones y sincronización.</string>
     <string name="account_sync_default">General (%1$s)</string>
     <string name="account_labels_title">Carpetas para sincronizar</string>
-    <string name="account_labels_body">La bandeja de entrada se sincroniza siempre, con avisos al instante. Las etiquetas activadas también se sincronizan solas; las desactivadas siguen en el menú: entra en una y tira hacia abajo para traer sus correos.</string>
+    <string name="account_labels_body">La bandeja de entrada se sincroniza siempre, con avisos al instante. Las etiquetas activadas también se sincronizan solas; las desactivadas siguen en el menú: entra en una y tira hacia abajo para traer sus correos. Al abrir Archivo también llegan sus últimos correos, tengan la etiqueta que tengan.</string>
     <string name="account_labels_none">Esta cuenta aún no tiene etiquetas.</string>
     <string name="settings_signature_paste">Pegar HTML del portapapeles</string>
     <string name="settings_signature_paste_empty">El portapapeles no tiene nada que pegar.</string>

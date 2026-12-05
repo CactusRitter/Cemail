@@ -208,19 +208,30 @@ class MailViewModel(
             }
             val label = ui.value.labelId
             if (label != null) {
-                ui.update { it.copy(labelSyncing = true) }
-                try {
-                    ok = repo.refreshLabel(label) && ok
-                } finally {
-                    ui.update { it.copy(labelSyncing = false) }
-                }
+                ok = byHand { repo.refreshLabel(label) } && ok
+            } else if (ui.value.box == MailBox.ARCHIVE) {
+                ok = byHand { repo.refreshArchive() } && ok
             }
             if (!ok) ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.sync_failed, emptyList())) }
         }
     }
 
+    /** Runs a fetch the sync does not do on its own, with the same spinner as a sync. */
+    private suspend fun byHand(fetch: suspend () -> Boolean): Boolean {
+        ui.update { it.copy(labelSyncing = true) }
+        return try {
+            fetch()
+        } finally {
+            ui.update { it.copy(labelSyncing = false) }
+        }
+    }
+
     // --- navigation ---
-    fun selectBox(box: MailBox) = ui.update { it.copy(box = box, labelId = null, query = "", searching = false, selection = emptySet(), moreResult = null) }
+    fun selectBox(box: MailBox) {
+        ui.update { it.copy(box = box, labelId = null, query = "", searching = false, selection = emptySet(), moreResult = null) }
+        // Silent if it fails (offline): pulling down tries again and says so.
+        if (box == MailBox.ARCHIVE) viewModelScope.launch { byHand { repo.refreshArchive() } }
+    }
     fun selectLabel(id: String) = ui.update { it.copy(labelId = id, query = "", searching = false, selection = emptySet(), moreResult = null) }
     fun toggleSection(section: DateSection) = ui.update {
         it.copy(collapsedSections = if (section in it.collapsedSections) it.collapsedSections - section else it.collapsedSections + section)

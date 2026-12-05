@@ -137,6 +137,22 @@ class RoomMailRepository(
         }
     }
 
+    /**
+     * Opening the Archive, or pulling down in it: its newest messages are fetched, whatever their labels. Only those
+     * the phone lacks are downloaded; they stay, and so show up in their labels too (never announced as new mail).
+     */
+    override suspend fun refreshArchive(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            bring(api.listMessageIds(folderQuery(Folder.ARCHIVE)!!, OLDER_PAGE), "archive refreshed")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.e("sync", "...${accountId.takeLast(4)} archive refresh failed", e)
+            false
+        }
+    }
+
     private val _syncing = MutableStateFlow(false)
     override val syncing: StateFlow<Boolean> = _syncing
 

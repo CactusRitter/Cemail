@@ -407,7 +407,7 @@
     <string name="account_sync_body">Wie oft dieses Konto von selbst geprüft wird. „Allgemein“ folgt Einstellungen → Benachrichtigungen und Synchronisierung.</string>
     <string name="account_sync_default">Allgemein (%1$s)</string>
     <string name="account_labels_title">Zu synchronisierende Ordner</string>
-    <string name="account_labels_body">Der Posteingang wird immer synchronisiert, mit sofortigen Benachrichtigungen. Eingeschaltete Labels werden auch von selbst synchronisiert; ausgeschaltete bleiben im Menü: Öffne eines und zieh nach unten, um seine Nachrichten zu laden.</string>
+    <string name="account_labels_body">Der Posteingang wird immer synchronisiert, mit sofortigen Benachrichtigungen. Eingeschaltete Labels werden auch von selbst synchronisiert; ausgeschaltete bleiben im Menü: Öffne eines und zieh nach unten, um seine Nachrichten zu laden. Beim Öffnen des Archivs kommen auch dessen neueste Nachrichten, egal mit welchem Label.</string>
     <string name="account_labels_none">Dieses Konto hat noch keine Labels.</string>
     <string name="settings_signature_paste">HTML aus der Zwischenablage einfügen</string>
     <string name="settings_signature_paste_empty">In der Zwischenablage ist nichts zum Einfügen.</string>

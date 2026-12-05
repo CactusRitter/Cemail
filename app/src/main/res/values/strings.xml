@@ -409,7 +409,7 @@
     <string name="account_sync_body">How often this account is checked on its own. “General” follows Settings → Notifications and sync.</string>
     <string name="account_sync_default">General (%1$s)</string>
     <string name="account_labels_title">Folders to sync</string>
-    <string name="account_labels_body">The Inbox always syncs, with instant notifications. Labels switched on sync on their own too; the ones switched off stay in the menu: open one and pull down to bring its messages.</string>
+    <string name="account_labels_body">The Inbox always syncs, with instant notifications. Labels switched on sync on their own too; the ones switched off stay in the menu: open one and pull down to bring its messages. Opening the Archive brings its latest messages too, whatever their labels.</string>
     <string name="account_labels_none">This account has no labels yet.</string>
     <string name="settings_signature_paste">Paste HTML from the clipboard</string>
     <string name="settings_signature_paste_empty">The clipboard has nothing to paste.</string>
