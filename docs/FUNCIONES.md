@@ -11,7 +11,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/`. Lo compartido: `CeKit/doc
 ## Bandeja y organización
 - Bandeja unificada; Recibidos, Enviados, Borradores, Salida, Programados, Pospuestos, Destacados, Spam, Papelera, Archivo (ui/mail/MailApp.kt, ListScreen.kt)
 - Etiquetas y subetiquetas (ui/mail/LabelSection.kt); tirar para actualizar; vaciar papelera y spam
-- Gmail: abrir Archivo o tirar en él trae sus 50 más recientes aunque la etiqueta no se sincronice (`refreshArchive`); aparecen también en la etiqueta, sin aviso
+- Gmail: abrir Archivo o tirar en él trae todo lo archivado desde la última vez (máx. 500; la primera, 50) aunque la etiqueta no se sincronice (`refreshArchive`, `after:`); aparecen también en la etiqueta, sin aviso
 - No leídos: escalón 3D de la tarjeta (relleno algo más claro y un muro grueso debajo). Es intencionado, pedido por César: las franjas bajo esas filas no son un fallo
 - Gestos izquierdo/derecho configurables (data/SwipeAction.kt); deshacer archivar, borrar y spam
 - Posponer (SnoozeWorker.kt); silenciar conversación; darse de baja de listas (data/mail/Unsubscribe.kt)

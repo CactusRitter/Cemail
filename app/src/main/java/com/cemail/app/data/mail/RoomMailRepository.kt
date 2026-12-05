@@ -138,12 +138,23 @@ class RoomMailRepository(
     }
 
     /**
-     * Opening the Archive, or pulling down in it: its newest messages are fetched, whatever their labels. Only those
-     * the phone lacks are downloaded; they stay, and so show up in their labels too (never announced as new mail).
+     * Opening the Archive, or pulling down in it: its new messages are fetched, whatever their labels. The first time,
+     * its newest [OLDER_PAGE]; after that, every archived message dated since the last time (a day earlier, for
+     * clocks), however many, at most [ARCHIVE_LIMIT]. Only those the phone lacks are downloaded; they stay, and so
+     * show up in their labels too (never announced as new mail).
      */
     override suspend fun refreshArchive(): Boolean = withContext(Dispatchers.IO) {
         try {
-            bring(api.listMessageIds(folderQuery(Folder.ARCHIVE)!!, OLDER_PAGE), "archive refreshed")
+            val startedAt = System.currentTimeMillis()
+            val since = marks.get(ARCHIVE_MARK)?.toLongOrNull()
+            val ids = if (since == null) {
+                api.listMessageIds(folderQuery(Folder.ARCHIVE)!!, OLDER_PAGE)
+            } else {
+                val after = since / 1000 - 24 * 60 * 60
+                api.listMessageIds(folderQuery(Folder.ARCHIVE)!! + " after:$after", ARCHIVE_LIMIT)
+            }
+            bring(ids, "archive refreshed")
+            marks.put(ARCHIVE_MARK, startedAt.toString())
             true
         } catch (e: CancellationException) {
             throw e
@@ -792,6 +803,10 @@ class RoomMailRepository(
         const val SPAM_LIMIT = 30
         /** How many of a label's newest messages a pull-to-refresh inside it brings. */
         const val LABEL_LIMIT = 50
+        /** The most archived messages one opening of the Archive looks through for new ones. */
+        const val ARCHIVE_LIMIT = 500
+        /** When the Archive was last fetched by hand (millis), in [SyncMarks]. */
+        const val ARCHIVE_MARK = "archiveFetched"
         /** How long after a local change the server's labels are not trusted over the phone's. */
         const val TOUCH_GRACE_MILLIS = 8_000L
         const val MAX_INLINE_BYTES = 4 * 1024 * 1024
