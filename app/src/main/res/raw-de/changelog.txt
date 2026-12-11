@@ -1,3 +1,6 @@
+## 2.10.3
+- Gmail: Wenn du das Archiv öffnest oder darin nach unten ziehst, kommt alles, was seit dem letzten Mal archiviert wurde (bis zu 500 Nachrichten), auch aus Labels, die nicht von selbst synchronisiert werden. Es erscheint auch in diesen Labels.
+
 ## 2.10.2
 - Brutalistisches Design: In der Leseansicht ist der harte Schatten der Karte rechts nicht mehr abgeschnitten.
 

@@ -1,3 +1,6 @@
+## 2.10.3
+- Gmail: al abrir Archivo, o tirar hacia abajo en él, llega todo lo archivado desde la última vez (hasta 500 correos), también lo de las etiquetas que no se sincronizan solas. Aparece también en esas etiquetas.
+
 ## 2.10.2
 - Diseño Brutalista: en el lector, la sombra de la tarjeta ya no sale cortada por la derecha.
 

@@ -1,3 +1,6 @@
+## 2.10.3
+- Gmail: opening the Archive, or pulling down in it, brings everything archived since the last time (up to 500 messages), also from labels that do not sync on their own. They show up in those labels too.
+
 ## 2.10.2
 - Brutalist design: in the reader, the card's hard shadow is no longer cut off on the right.
 

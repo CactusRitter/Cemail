@@ -22,4 +22,13 @@ class ReleaseNotesTest {
         assertEquals("- English", ReleaseNotes.forLanguage(body, "de")) // not there: English
         assertEquals("plain text", ReleaseNotes.forLanguage("plain text", "es"))
     }
+
+    /** What "What's new" shows: a version published without its notes would say there is nothing. */
+    @Test
+    fun thisVersionHasItsNotesInEveryLanguage() {
+        for (folder in listOf("raw", "raw-es", "raw-de")) {
+            val notes = java.io.File("src/main/res/$folder/changelog.txt").readText()
+            assertEquals(folder, BuildConfig.VERSION_NAME, ReleaseNotes.all(notes).first().first)
+        }
+    }
 }
