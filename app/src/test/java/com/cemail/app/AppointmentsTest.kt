@@ -260,4 +260,23 @@ class AppointmentsTest {
         val ended = "El proceso ha terminado el martes a las 10:00."
         assertTrue(suggest(ended, found(ended, "el martes a las 10:00")).isEmpty())
     }
+
+    @Test
+    fun monthsByNameInAnyLanguage() {
+        fun days(text: String) = Appointments.namedMonths(text, emptyList(), madrid).map { Instant.ofEpochMilli(it.millis).atZone(madrid).toLocalDate().toString() }
+        for (text in listOf(
+            "Date: 15. Januar 2027", "am 15. Jänner 2027 um", "el 15 de enero de 2027", "on 15 January 2027", "15th of January, 2027", "January 15, 2027", "15 ene. 2027",
+        )) {
+            assertEquals(text, listOf("2027-01-15"), days(text))
+        }
+        assertEquals(listOf("2027-03-01"), days("am 1. März 2027"))
+        for (text in listOf("31 February 2027", "Januar 2027", "version 1.15 January 2027", "15 Januarys 2027", "15\nJanuar 2027")) {
+            assertEquals(text, emptyList<String>(), days(text))
+        }
+        // A booking in two languages taken for English: ML Kit leaves the hours only, and the day has its German name.
+        val text = "Your appointment is booked:\n \nDate: 15. Januar 2027\n Time: 11:30–11:45\n\nPlease call us."
+        val hour = found(text, "11:30", at("2026-11-27T10:30:00Z"))
+        val event = suggest(text, *Appointments.namedMonths(text, listOf(hour), madrid).toTypedArray()).single()
+        assertEquals(at("2027-01-15T10:30:00Z") to at("2027-01-15T10:45:00Z"), event.startMillis to event.endMillis)
+    }
 }

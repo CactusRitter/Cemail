@@ -48,7 +48,8 @@ object TextDates {
                     )
                 }
                 // The locale above only counts for dates with a year: "12/03" is read as a month of 2003, "5.12." not at all.
-                Appointments.dayMonth(text, found, sent, ZoneId.systemDefault(), language)
+                val zone = ZoneId.systemDefault()
+                Appointments.namedMonths(text, Appointments.dayMonth(text, found, sent, zone, language), zone)
             } finally {
                 extractor.close()
             }

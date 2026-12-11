@@ -165,21 +165,52 @@ object Appointments {
             fun inYear(year: Int) = runCatching { LocalDate.of(year, month.toInt(), day.toInt()) }.getOrNull()
             val date = inYear(sentDay.year)?.takeIf { !it.isBefore(sentDay.minusDays(JUST_PAST)) }
                 ?: inYear(sentDay.year + 1) ?: continue
-            // With them goes a weekday written just before: "on Friday 5/12" is one day, the numbered one.
-            val overlapping = result.filter {
-                (it.from < to && it.to > from) || (!it.hasTime && it.to <= from && SAME_DAY.matches(text.substring(it.to, from)))
-            }
-            // An hour found together with the date is kept (not one that is the date itself misread as an hour).
-            val timed = overlapping.firstOrNull { it.hasTime && (it.from < from || it.to > to) }
-            val read = if (timed == null) {
-                FoundDate(from, to, date.atStartOfDay(zone).toInstant().toEpochMilli(), false)
-            } else {
-                val time = Instant.ofEpochMilli(timed.millis).atZone(zone).toLocalTime()
-                FoundDate(minOf(from, timed.from), maxOf(to, timed.to), date.atTime(time).atZone(zone).toInstant().toEpochMilli(), true)
-            }
-            result = result - overlapping.toSet() + read
+            result = withDay(text, result, from, to, date, zone)
         }
         return result
+    }
+
+    /** [dates] with the day [date], written at [from]..[to], in place of what was found there. */
+    private fun withDay(text: String, dates: List<FoundDate>, from: Int, to: Int, date: LocalDate, zone: ZoneId): List<FoundDate> {
+        // With them goes a weekday written just before: "on Friday 5/12" is one day, the numbered one.
+        val overlapping = dates.filter {
+            (it.from < to && it.to > from) || (!it.hasTime && it.to <= from && SAME_DAY.matches(text.substring(it.to, from)))
+        }
+        // An hour found together with the date is kept (not one that is the date itself misread as an hour).
+        val timed = overlapping.firstOrNull { it.hasTime && (it.from < from || it.to > to) }
+        val read = if (timed == null) {
+            FoundDate(from, to, date.atStartOfDay(zone).toInstant().toEpochMilli(), false)
+        } else {
+            val time = Instant.ofEpochMilli(timed.millis).atZone(zone).toLocalTime()
+            FoundDate(minOf(from, timed.from), maxOf(to, timed.to), date.atTime(time).atZone(zone).toInstant().toEpochMilli(), true)
+        }
+        return dates - overlapping.toSet() + read
+    }
+
+    /** The names of the months in the three languages, January first. */
+    private val MONTHS = listOf(
+        "januar|jänner|january|enero|jan|ene", "februar|feber|february|febrero|feb", "märz|maerz|march|marzo|mär|mar", "april|abril|apr|abr",
+        "mai|may|mayo", "juni|june|junio|jun", "juli|july|julio|jul", "august|agosto|aug|ago",
+        "september|septiembre|setiembre|sept|sep", "oktober|october|octubre|okt|oct", "november|noviembre|nov", "dezember|december|diciembre|dez|dec|dic",
+    ).map { it.split('|') }
+    private val MONTH = MONTHS.flatten().sortedByDescending { it.length }.joinToString("|", "(", ")") + """\.?"""
+    private const val GAP = """[ \t\u00A0]"""
+    private val DAY_FIRST = regex("""(?<![\p{L}\d.,:/-])(\d{1,2})(?:\.|º|st|nd|rd|th)?$GAP*(?:(?:de|of)$GAP+)?$MONTH,?$GAP+(?:del?$GAP+)?(\d{4})(?![\p{L}\d])""")
+    private val MONTH_FIRST = regex("""(?<!\p{L})$MONTH$GAP+(\d{1,2})(?:st|nd|rd|th)?,?$GAP+(\d{4})(?![\p{L}\d])""")
+
+    /**
+     * Whole dates with the name of the month ("15. Januar 2027", "15 de enero de 2027", "January 15, 2027"), in the three
+     * languages whatever that of the message is: ML Kit reads only one language at a time, and a message in two may be
+     * taken for the other one.
+     */
+    fun namedMonths(text: String, dates: List<FoundDate>, zone: ZoneId): List<FoundDate> {
+        fun month(name: String) = MONTHS.indexOfFirst { name.lowercase() in it } + 1
+        val written = DAY_FIRST.findAll(text).map { it.range to listOf(it.groupValues[3].toInt(), month(it.groupValues[2]), it.groupValues[1].toInt()) } +
+            MONTH_FIRST.findAll(text).map { it.range to listOf(it.groupValues[3].toInt(), month(it.groupValues[1]), it.groupValues[2].toInt()) }
+        return written.fold(dates) { result, (range, ymd) ->
+            val date = runCatching { LocalDate.of(ymd[0], ymd[1], ymd[2]) }.getOrNull()
+            if (date == null) result else withDay(text, result, range.first, range.last + 1, date, zone)
+        }
     }
 
     /** One side of a time range: hour, minutes, am/pm and unit. */

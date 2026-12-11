@@ -27,7 +27,9 @@ data class ParsedMessage(
 
 /** Turns Gmail API messages into [ParsedMessage]. Pure Kotlin, covered by unit tests. */
 object GmailParser {
-    private val BLANK_LINES = Regex("""\n(?:[ \t]*\n){2,}""")
+    private val NEWLINES = Regex("""\n{3,}""")
+    /** The white space of the HTML source around a line break. */
+    private val LINE_ENDS = Regex("""[ \t]*\n[ \t]*""")
     private val ENCODED_WORD = Regex("""=\?([^?]+)\?([bBqQ])\?([^?]*)\?=""")
     /** Whitespace between two encoded words is not part of the text (RFC 2047). */
     private val ADJACENT_WORDS = Regex("""\?=\s+=\?""")
@@ -143,6 +145,6 @@ object GmailParser {
             }
         }
         doc.body().let(::walk)
-        return sb.toString().replace('\u00A0', ' ').replace(BLANK_LINES, "\n\n").trim()
+        return sb.toString().replace('\u00A0', ' ').replace(LINE_ENDS, "\n").replace(NEWLINES, "\n\n").trim()
     }
 }
