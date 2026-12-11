@@ -1,3 +1,6 @@
+## 2.10.5
+- Citas escritas en un correo: las fechas con el mes en letra («15 de enero de 2027», «15. Januar 2027», «15 January 2027») se leen ahora en los tres idiomas. Las reservas escritas en dos idiomas ya ofrecen «Añadir al calendario».
+
 ## 2.10.4
 - Notificaciones y lista: los correos que dejan código o símbolos sueltos en su versión de texto ya se leen limpios.
 - Citas escritas en un correo: las confirmaciones con «Fecha: … / Hora: …» (también en alemán e inglés) ya ofrecen «Añadir al calendario».

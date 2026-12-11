@@ -1,3 +1,6 @@
+## 2.10.5
+- Appointments written in a message: dates with the month spelled out ("15 January 2027", "15. Januar 2027", "15 de enero de 2027") are now read in all three languages. Bookings written in two languages now offer "Add to calendar".
+
 ## 2.10.4
 - Notifications and message list: messages that leave code or stray symbols in their text version now read cleanly.
 - Appointments written in a message: booking confirmations with "Date: … / Time: …" (also in German and Spanish) now offer "Add to calendar".

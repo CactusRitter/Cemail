@@ -1,3 +1,6 @@
+## 2.10.5
+- Termine im Text einer Nachricht: Daten mit ausgeschriebenem Monat („15. Januar 2027“, „15 January 2027“, „15 de enero de 2027“) werden jetzt in allen drei Sprachen erkannt. Zweisprachige Bestätigungen bieten jetzt „Zum Kalender hinzufügen“ an.
+
 ## 2.10.4
 - Benachrichtigungen und Liste: Nachrichten, die in ihrer Textversion Code oder lose Zeichen enthalten, sind jetzt sauber lesbar.
 - Termine im Text einer Nachricht: Bestätigungen mit „Datum: … / Uhrzeit: …“ (auch auf Englisch und Spanisch) bieten jetzt „Zum Kalender hinzufügen“ an.
