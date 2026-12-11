@@ -161,8 +161,14 @@ object Ics {
         return out.toString()
     }
 
+    /**
+     * Some senders escape twice, so a line break arrives as the two characters "\n": it is read as what was meant (not in
+     * a Windows path such as C:\new).
+     */
+    private val WRITTEN_BREAK = Regex("""(?<!\b[A-Za-z]:)(\\r)?\\n""")
+
     private fun build(event: Event, method: String, zones: Map<String, List<Observance>>, zone: ZoneId): IcsEvent? {
-        fun text(name: String, max: Int) = event.props[name]?.value?.let(::unescape)?.trim()?.take(max).orEmpty()
+        fun text(name: String, max: Int) = event.props[name]?.value?.let(::unescape)?.replace(WRITTEN_BREAK, "\n")?.trim()?.take(max).orEmpty()
         val start = event.props["DTSTART"] ?: return null
         val allDay = isDate(start)
         val startMillis = millis(start, zones, zone) ?: return null

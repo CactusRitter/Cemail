@@ -1,5 +1,7 @@
 package com.cemail.app.data.gmail
 
+import com.cemail.app.data.imap.isHtml
+import com.cemail.app.data.imap.readablePlain
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
@@ -25,7 +27,7 @@ data class ParsedMessage(
 
 /** Turns Gmail API messages into [ParsedMessage]. Pure Kotlin, covered by unit tests. */
 object GmailParser {
-    private val NEWLINES = Regex("""\n{3,}""")
+    private val BLANK_LINES = Regex("""\n(?:[ \t]*\n){2,}""")
     private val ENCODED_WORD = Regex("""=\?([^?]+)\?([bBqQ])\?([^?]*)\?=""")
     /** Whitespace between two encoded words is not part of the text (RFC 2047). */
     private val ADJACENT_WORDS = Regex("""\?=\s+=\?""")
@@ -52,7 +54,8 @@ object GmailParser {
         }
         if (payload != null) walk(payload)
         val body = when {
-            plain.isNotBlank() -> plain.toString().trim()
+            // Some senders put their HTML in the text part too: then the real HTML part is the one to read.
+            plain.isNotBlank() && !(isHtml(plain.toString()) && html.isNotBlank()) -> readablePlain(plain.toString()).trim()
             html.isNotBlank() -> htmlToText(html.toString())
             else -> message.snippet
         }
@@ -140,6 +143,6 @@ object GmailParser {
             }
         }
         doc.body().let(::walk)
-        return sb.toString().replace(NEWLINES, "\n\n").trim()
+        return sb.toString().replace('\u00A0', ' ').replace(BLANK_LINES, "\n\n").trim()
     }
 }

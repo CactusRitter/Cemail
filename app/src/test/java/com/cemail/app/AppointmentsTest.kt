@@ -241,4 +241,23 @@ class AppointmentsTest {
         assertEquals("de", Appointments.language("12345", "de"))
         assertEquals("en", Appointments.language("12345", "fr"))
     }
+
+    @Test
+    fun bookingConfirmationsWithLabels() {
+        fun read(text: String, day: String, hour: String, subject: String) = suggest(
+            text, found(text, day, at("2027-01-14T23:00:00Z"), time = false), found(text, hour, at("2026-11-27T10:30:00Z")), subject = subject,
+        ).map { it.startMillis to it.endMillis }
+        val expected = listOf(at("2027-01-15T10:30:00Z") to at("2027-01-15T10:45:00Z"))
+        val intro = "Please scroll down for the english version!\n\nDer Termin für das Beratungsgespräch ist gebucht:\n\n"
+        assertEquals(expected, read("${intro}Datum: 15. Januar 2027\nUhrzeit: 11:30–11:45\n\nBitte anrufen.", "15. Januar 2027", "11:30", "Terminbestätigung AIDS-Hilfe"))
+        // Labels alone are enough, also with marks and a blank line in between, or all in one line.
+        assertEquals(expected, read("*Datum:* 15. Januar 2027\n\n*Uhrzeit:* 11:30–11:45", "15. Januar 2027", "11:30", "Hallo"))
+        assertEquals(expected, read("Date: 15 January 2027 Time: 11:30-11:45 Please call", "15 January 2027", "11:30", "Hello"))
+        // The paragraph that introduces the date says what it is.
+        assertEquals(expected, read("${intro}15. Januar 2027, 11:30–11:45", "15. Januar 2027", "11:30", "Hallo"))
+        // Without labels or any such word, still nothing.
+        assertTrue(read("Das Update kommt am 15. Januar 2027, 11:30–11:45", "15. Januar 2027", "11:30", "Hallo").isEmpty())
+        val ended = "El proceso ha terminado el martes a las 10:00."
+        assertTrue(suggest(ended, found(ended, "el martes a las 10:00")).isEmpty())
+    }
 }

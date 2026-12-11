@@ -1,8 +1,13 @@
 package com.cemail.app.data.mail
 
+import com.cemail.app.notify.NotificationText
+
 /** Real folders a message can live in. Starred and Snoozed are views over these. */
 enum class Folder { INBOX, SENT, DRAFTS, ARCHIVE, TRASH, SPAM, OUTBOX }
 
+/** How much of a message its list summary is made from, and how long it gets. */
+private const val PREVIEW_SOURCE = 1000
+private const val PREVIEW_MAX = 200
 private val WHITESPACE = Regex("""\s+""")
 private val IMAGE_PLACEHOLDER = Regex("""\[(image|cid):[^\]]*\]""", RegexOption.IGNORE_CASE)
 
@@ -45,8 +50,9 @@ data class Mail(
     /** Outbox only: when the message is to be sent. */
     val sendAt: Long? = null,
 ) {
-    /** One-line summary for the list: no line breaks and no "[image: ...]" placeholders of text-only versions. */
-    val preview: String get() = body.replace(IMAGE_PLACEHOLDER, " ").replace(WHITESPACE, " ").trim()
+    /** One-line summary for the list, as clean as in the notifications; what is written when nothing readable is left. */
+    val preview: String get() = NotificationText.clean(body.take(PREVIEW_SOURCE), PREVIEW_MAX)
+        .ifEmpty { body.take(PREVIEW_SOURCE).replace(IMAGE_PLACEHOLDER, " ").replace(WHITESPACE, " ").trim() }
     fun isSnoozed(now: Long) = snoozedUntil != null && snoozedUntil > now
 
     /** In the Trash or the Spam folder: left out of search, Starred and conversations. */

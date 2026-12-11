@@ -146,4 +146,11 @@ class IcsTest {
         val found = CalendarParts.find(raw.toByteArray())
         assertEquals("Reunión", one(CalendarParts.text(found.single())).title)
     }
+
+    @Test
+    fun lineBreaksEscapedTwiceAreLineBreaks() {
+        val read = one(event("""DESCRIPTION:Nummer: 161\\nDatum: 15:00 Uhr:\\r\\nBesucher\, 7""", "DTSTART:20261219T140000Z"))
+        assertEquals("Nummer: 161\nDatum: 15:00 Uhr:\nBesucher, 7", read.description)
+        assertEquals("""C:\new""", one(event("""DESCRIPTION:C:\\new""", "DTSTART:20261219T140000Z")).description)
+    }
 }

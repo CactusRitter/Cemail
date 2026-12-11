@@ -43,4 +43,18 @@ class NotificationTextTest {
         val out = NotificationText.clean("palabra ".repeat(200), max = 50)
         assertTrue(out.length <= 51 && out.endsWith("…"))
     }
+
+    @Test fun htmlLeftInTheTextVersionIsNotShown() {
+        val css = "<style acrite-mso-css=\"true\">.image-container div { display: block;}.structuretable td { padding: 0; }"
+        assertEquals("", NotificationText.clean("<!--[if gte mso 9]>$css"))
+        assertEquals("Hola César. Todo listo.", NotificationText.clean("<!--[if gte mso 9]>$css</style><![endif]-->\n<p>Hola César.</p><br/>Todo <b>listo</b>."))
+        assertEquals("2 < 3 and 5 > 4, 5 * 3", NotificationText.clean("2 < 3 and 5 > 4, 5 * 3"))
+    }
+
+    @Test fun marksCutInSeveralLinesAreGone() {
+        val out = NotificationText.clean(
+            "[\n![](https://img.example/logo.png)\n](https://x.example/a)\n[\n[\n*Hi César Augusto,\n* wir sehen immer mehr\ngefälschte *Websites*, die sich als\nrefurbed ausgeben.",
+        )
+        assertEquals("Hi César Augusto, wir sehen immer mehr gefälschte Websites, die sich als refurbed ausgeben.", out)
+    }
 }

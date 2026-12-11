@@ -41,7 +41,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.jsoup.Jsoup
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
@@ -582,7 +581,7 @@ class MicrosoftMailRepository(
 private fun GraphMessage.toEntity(accountId: String, folder: Folder): MessageEntity {
     val isHtml = body?.contentType.equals("html", ignoreCase = true)
     val html = if (isHtml) body?.content.orEmpty() else ""
-    val plain = if (isHtml) Jsoup.parse(html).text() else body?.content.orEmpty()
+    val plain = if (isHtml) com.cemail.app.data.gmail.GmailParser.htmlToText(html) else body?.content.orEmpty()
     return MessageEntity(
         accountId = accountId, remoteId = id, folder = folder.name,
         senderName = from?.emailAddress?.name?.takeIf { it.isNotBlank() } ?: from?.emailAddress?.address.orEmpty(),

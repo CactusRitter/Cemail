@@ -78,9 +78,16 @@ object Appointments {
             // English
             """meeting|meet|meet-up|meetup|appointment|call|dinner|lunch|breakfast|drinks|coffee|see you|interview|flight|reservation|booking|party|birthday|class|lesson|workshop|visit|concert|wedding|webinar|session|presentation|""" +
             // Deutsch
-            """\p{L}*termin|\p{L}*besprechung|\p{L}*gespr[aä]ch|\p{L}*feier|treffen|treffe|trefft|abendessen|mittagessen|fr[uü]hst[uü]ck|essen gehen|anruf|telefonat|telefonieren|sehen wir uns|wir sehen uns|flug|reservierung|buchung|geburtstag|kurs|unterricht|besuch|konzert|hochzeit|verabredung|kaffee""" +
+            """\p{L}*termin(?:e|s|en)?|(?:termin|buchungs|reservierungs)(?:best[aä]tigung|erinnerung|vereinbarung|buchung|anfrage|verschiebung)|\p{L}*besprechung|\p{L}*gespr[aä]ch|\p{L}*feier|treffen|treffe|trefft|abendessen|mittagessen|fr[uü]hst[uü]ck|essen gehen|anruf|telefonat|telefonieren|sehen wir uns|wir sehen uns|flug|reservierung|buchung|geburtstag|kurs|unterricht|besuch|konzert|hochzeit|verabredung|kaffee""" +
             """)(?!\p{L})""",
     )
+
+    /** "Datum: … Uhrzeit: …", as booking confirmations write it: both labels together say it is an appointment. */
+    private const val MARK = """(?<![\p{L}\d])"""
+    private val DAY_LABEL = regex(MARK + """(datum|tag|wann|date|day|when|fecha|d[ií]a|cu[aá]ndo)[*_]*\s*:""")
+    private val TIME_LABEL = regex(MARK + """(uhrzeit|zeit|beginn|time|start|hora|horario|inicio)[*_]*\s*:""")
+    /** Only a label between a day and its hour: they belong together even with a blank line in between. */
+    private val ONLY_TIME_LABEL = regex("""[\s*_,|•·-]*(uhrzeit|zeit|beginn|time|start|hora|horario|inicio)?[*_]*\s*:?[\s*_]*(um|at|a las?|von|from|de)?\s*""")
     private val NOT_AN_APPOINTMENT = regex(
         """%|(?<!\p{L})(factura|recibo|vence|vencimiento|caduca|oferta|descuento|rebajas|invoice|payment|due|expires?|offer|sale|discount|rechnung|zahlung|f[aä]llig|angebot|rabatt|g[uü]ltig)(?!\p{L})""",
     )
@@ -94,7 +101,11 @@ object Appointments {
         var start = maxOf(0, from - NEAR)
         var end = minOf(text.length, to + NEAR)
         val before = text.lastIndexOf("\n\n", from)
-        if (before >= start) start = before
+        if (before >= start) {
+            // A paragraph that ends in ":" introduces this one ("Ihr Termin ist gebucht:").
+            val introduced = text.substring(0, before).trimEnd(' ', '*', '_', '\n').endsWith(":")
+            start = if (introduced) maxOf(start, text.lastIndexOf("\n\n", before - 1)) else before
+        }
         val after = text.indexOf("\n\n", to)
         if (after in 0 until end) end = after
         return text.substring(start, end)
@@ -303,7 +314,7 @@ object Appointments {
             used += hour
             // The day said just before ("morgen ... um 19 Uhr"), or else right after ("um 10 Uhr am Dienstag").
             val before = sorted.take(n).lastOrNull(::isDay)
-                ?.takeIf { hour.from - it.to in 0..SAME_PHRASE && "\n\n" !in text.substring(it.to, hour.from) }
+                ?.takeIf { hour.from - it.to in 0..SAME_PHRASE && text.substring(it.to, hour.from).let { gap -> "\n\n" !in gap || ONLY_TIME_LABEL.matches(gap) } }
             val day = before ?: sorted.getOrNull(n + 1)?.takeIf { isDay(it) && it.from - hour.to in 0..12 }
             if (day != null) {
                 used += day
@@ -331,6 +342,12 @@ object Appointments {
         return date.copy(millis = millis, endMillis = date.endMillis?.let { it + (millis - date.millis) })
     }
 
+    /** The day and the hour of [date] are written as "Datum: …" and "Uhrzeit: …". */
+    private fun labelled(text: String, date: FoundDate): Boolean {
+        val stretch = text.substring(maxOf(0, date.from - 30), date.to)
+        return date.hasTime && DAY_LABEL.containsMatchIn(stretch) && TIME_LABEL.containsMatchIn(stretch)
+    }
+
     /** The events to propose for [dates] found in [text] (the [ownText] of a message sent at [sent]). */
     fun suggestions(text: String, subject: String, sent: Long, dates: List<FoundDate>, zone: ZoneId): List<IcsEvent> {
         val title = title(subject)
@@ -343,7 +360,7 @@ object Appointments {
             val day = Instant.ofEpochMilli(date.millis).atZone(zone).toLocalDate()
             val future = if (date.hasTime) date.millis > sent else !day.isBefore(sentDay)
             future && date.millis - sent < MAX_AHEAD && !openingHours(text, date.from, date.to) &&
-                (subjectCue || CUE.containsMatchIn(near)) && !NOT_AN_APPOINTMENT.containsMatchIn(near)
+                (subjectCue || CUE.containsMatchIn(near) || labelled(text, date)) && !NOT_AN_APPOINTMENT.containsMatchIn(near)
         }
         fun day(date: FoundDate) = Instant.ofEpochMilli(date.millis).atZone(zone).toLocalDate()
         val timedDays = found.filter { it.hasTime }.map(::day).toSet()

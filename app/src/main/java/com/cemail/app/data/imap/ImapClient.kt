@@ -1,9 +1,9 @@
 package com.cemail.app.data.imap
 
 import com.cemail.app.data.gmail.AttachmentInfo
+import com.cemail.app.data.gmail.GmailParser
 import com.cemail.app.data.gmail.ParsedMessage
 import com.sun.mail.imap.IMAPFolder
-import org.jsoup.Jsoup
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Date
@@ -199,7 +199,7 @@ class ImapClient(private val config: ImapConfig) {
             }
         }
         try { walk(message) } catch (_: Exception) { /* a broken part: keep what was read */ }
-        val plain = text?.let(::readablePlain) ?: html?.let { Jsoup.parse(it).text() }.orEmpty()
+        val plain = text?.let(::readablePlain) ?: html?.let { GmailParser.htmlToText(it) }.orEmpty()
         val time = (message.receivedDate ?: message.sentDate ?: Date(0)).time
         return ParsedMessage(
             subject = try { message.subject.orEmpty() } catch (_: Exception) { "" },
@@ -340,11 +340,15 @@ private val ENTITY = Regex("""&(#\d{1,7}|#x[0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{
 internal fun decodeEntities(text: String): String =
     if (ENTITY.containsMatchIn(text)) org.jsoup.parser.Parser.unescapeEntities(text, false).replace('\u00A0', ' ') else text
 
-private val HTML_START = Regex("""^\s*<(!doctype|html|head|body|div|span|table|p[\s>]|meta|style|center|font)""", RegexOption.IGNORE_CASE)
+private val HTML_START = Regex("""^\s*<(!--|!doctype|html|head|body|div|span|table|p[\s>]|meta|style|center|font)""", RegexOption.IGNORE_CASE)
+
+/** The plain-text part is HTML in truth. */
+internal fun isHtml(text: String): Boolean = HTML_START.containsMatchIn(text.take(300))
 
 /**
  * The text of a message as it is shown in the list. Some senders put their HTML in the plain-text part too (the
- * preview then read "<!DOCTYPE html PUBLIC…"): that is turned into its text; otherwise only the entities are decoded.
+ * preview then read "<!DOCTYPE html PUBLIC…" or "<!--[if gte mso 9]><style…"): that is
+ * turned into its text; otherwise only the entities are decoded.
  */
 internal fun readablePlain(text: String): String =
-    if (HTML_START.containsMatchIn(text.take(300))) Jsoup.parse(text).text() else decodeEntities(text)
+    if (isHtml(text)) GmailParser.htmlToText(text) else decodeEntities(text)
