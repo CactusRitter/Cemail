@@ -1,3 +1,9 @@
+## 2.10.4
+- Notificaciones y lista: los correos que dejan código o símbolos sueltos en su versión de texto ya se leen limpios.
+- Citas escritas en un correo: las confirmaciones con «Fecha: … / Hora: …» (también en alemán e inglés) ya ofrecen «Añadir al calendario».
+- Invitaciones de calendario: los saltos de línea de las notas ya no salen como «\n».
+- Novedades: vuelven las notas de la 2.10.3, que faltaban.
+
 ## 2.10.3
 - Gmail: al abrir Archivo, o tirar hacia abajo en él, llega todo lo archivado desde la última vez (hasta 500 correos), también lo de las etiquetas que no se sincronizan solas. Aparece también en esas etiquetas.
 

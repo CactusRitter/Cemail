@@ -1,3 +1,9 @@
+## 2.10.4
+- Notifications and message list: messages that leave code or stray symbols in their text version now read cleanly.
+- Appointments written in a message: booking confirmations with "Date: … / Time: …" (also in German and Spanish) now offer "Add to calendar".
+- Calendar invitations: line breaks in the notes no longer show up as "\n".
+- What's new: the notes of 2.10.3, which were missing, are back.
+
 ## 2.10.3
 - Gmail: opening the Archive, or pulling down in it, brings everything archived since the last time (up to 500 messages), also from labels that do not sync on their own. They show up in those labels too.
 

@@ -1,3 +1,9 @@
+## 2.10.4
+- Benachrichtigungen und Liste: Nachrichten, die in ihrer Textversion Code oder lose Zeichen enthalten, sind jetzt sauber lesbar.
+- Termine im Text einer Nachricht: Bestätigungen mit „Datum: … / Uhrzeit: …“ (auch auf Englisch und Spanisch) bieten jetzt „Zum Kalender hinzufügen“ an.
+- Kalendereinladungen: Zeilenumbrüche in den Notizen erscheinen nicht mehr als „\n“.
+- Neuigkeiten: Die fehlenden Hinweise zu 2.10.3 sind wieder da.
+
 ## 2.10.3
 - Gmail: Wenn du das Archiv öffnest oder darin nach unten ziehst, kommt alles, was seit dem letzten Mal archiviert wurde (bis zu 500 Nachrichten), auch aus Labels, die nicht von selbst synchronisiert werden. Es erscheint auch in diesen Labels.
 

@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+
+## 2.10.4 — 2026-12-11
 - Notificaciones y lista: los correos que traen HTML o estilos en su versión de texto («<!--[if gte mso 9]><style…») y los que dejan marcas sueltas («[ [ *Hola, *») se leen limpios. La lista usa ahora la misma limpieza que las notificaciones.
 - Citas escritas en el correo: se reconocen las confirmaciones de reserva («Terminbestätigung», «Buchungsbestätigung»…), los bloques «Datum: … / Uhrzeit: …» (también «Fecha/Hora» y «Date/Time») y las fechas presentadas por un párrafo que acaba en dos puntos.
 - Invitaciones: los saltos de línea que algunos remitentes escapan dos veces ya no salen escritos como «\n» en las notas.
