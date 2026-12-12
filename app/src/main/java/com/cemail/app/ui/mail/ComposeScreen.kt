@@ -467,9 +467,20 @@ fun ComposeScreen(
                     ) { Icon(Icons.Filled.Close, stringResource(R.string.compose_attach_remove)) }
                 }
             }
-            if (draft.attachments.isNotEmpty()) {
+            if (draft.attachmentsMissing) {
+                // Attachments of a reopened draft that could not be fetched again: its earlier copy, with them, stays.
+                Row(
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.compose_attachments_missing), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (draft.attachmentsPending) {
                 Text(
-                    stringResource(R.string.compose_unsaved),
+                    stringResource(R.string.compose_attachments_loading),
                     Modifier.padding(horizontal = 8.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -74,7 +74,10 @@ interface MailRepository {
     suspend fun emlFile(id: Long): java.io.File?
 
     /** The files attached to a message (needs a connection; empty if there are none or it fails). */
-    suspend fun attachments(id: Long): List<com.cemail.app.data.gmail.AttachmentInfo>
+    suspend fun attachments(id: Long): List<com.cemail.app.data.gmail.AttachmentInfo> = attachmentsOrNull(id).orEmpty()
+
+    /** The files attached to a message, or null if they could not be listed (no connection...). */
+    suspend fun attachmentsOrNull(id: Long): List<com.cemail.app.data.gmail.AttachmentInfo>?
 
     /** Downloads one attachment to the phone's cache (once) and returns the file, or null if it fails. */
     suspend fun attachmentFile(id: Long, attachment: com.cemail.app.data.gmail.AttachmentInfo): java.io.File?
@@ -153,7 +156,7 @@ class DemoMailRepository(seed: List<Mail>, private val demoLabels: List<Label> =
     override suspend fun replyInfo(id: Long): Pair<com.cemail.app.data.gmail.ReplyInfo, String?>? = null
     override suspend fun isMailingList(id: Long): Boolean? = false
     override suspend fun emlFile(id: Long): java.io.File? = null
-    override suspend fun attachments(id: Long) = emptyList<com.cemail.app.data.gmail.AttachmentInfo>()
+    override suspend fun attachmentsOrNull(id: Long): List<com.cemail.app.data.gmail.AttachmentInfo>? = emptyList()
     override suspend fun attachmentFile(id: Long, attachment: com.cemail.app.data.gmail.AttachmentInfo): java.io.File? = null
     override suspend fun inlineImages(id: Long) = emptyMap<String, String>()
     override suspend fun searchIds(query: String): Set<Long> = emptySet()

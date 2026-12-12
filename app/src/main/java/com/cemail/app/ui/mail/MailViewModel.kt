@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -54,10 +55,13 @@ data class Draft(
     val attachments: List<OutAttachment> = emptyList(),
     /** Set while answering a message: which one, and the ids that keep the reply in its conversation. */
     val replyToId: Long? = null,
-    /** true once the account's signature was put into the text (it is added only once). */
+    /** true once the account's signature was put into the text, or deliberately left out (it is added only once). */
     val signed: Boolean = false,
     /** The account's HTML signature, added when the message is sent (null = none, or removed for this message). */
     val signatureHtml: String? = null,
+    /** A reopened draft's attachments are being fetched from its saved copy, or some of them could not be. */
+    val attachmentsPending: Boolean = false,
+    val attachmentsMissing: Boolean = false,
     /** The message being answered, as sanitized HTML with its pictures (shown below the text, appended when sending). */
     val quoteHtml: String? = null,
     /** The message's own style sheet, for showing [quoteHtml]. */
@@ -407,6 +411,8 @@ class MailViewModel(
     fun editDraft(mail: Mail) {
         val savedHtml = mail.bodyHtml?.takeIf { h -> h.isNotBlank() }
         val quotedId = savedHtml?.let { h -> QUOTE_MARK.find(h)?.groupValues?.get(1)?.toLongOrNull() }
+        // The signature is not saved in a draft, only that it had one: it is put back as the account has it now.
+        val signed = savedHtml?.contains(SIGNATURE_MARK_FOUND) != true
         // A scheduled message is taken out of the Outbox; its attachments come back into the editor.
         val fromOutbox = mail.folder == Folder.OUTBOX
         val attachments = if (fromOutbox) {
@@ -414,31 +420,75 @@ class MailViewModel(
         } else {
             emptyList()
         }
+        // A draft's attachments are kept in its copy on the server: they are fetched again, and saving waits for them.
+        val fetching = mail.hasAttachment && !fromOutbox
+        draftFiles = if (fetching) viewModelScope.async { savedFiles(mail.id) } else null
         ui.update {
             it.copy(
                 draft = Draft(
                     to = mail.senderName, subject = mail.subject, body = mail.body,
-                    cc = mail.cc, bcc = mail.bcc, html = savedHtml?.replace(QUOTE_MARK, ""), attachments = attachments,
+                    cc = mail.cc, bcc = mail.bcc, html = savedHtml?.replace(QUOTE_MARK, "")?.replace(SIGNATURE_MARK_FOUND, ""), attachments = attachments,
                     replyToId = quotedId, quotePending = quotedId != null,
                     savedId = mail.id.takeIf { !fromOutbox }, savedAccountId = mail.accountId.takeIf { !fromOutbox },
-                    signed = true, fromAccountId = mail.accountId.takeIf { id -> id.isNotBlank() }, threadId = mail.threadId, inReplyTo = mail.inReplyTo, references = mail.references,
+                    signed = signed, attachmentsPending = fetching, fromAccountId = mail.accountId.takeIf { id -> id.isNotBlank() }, threadId = mail.threadId, inReplyTo = mail.inReplyTo, references = mail.references,
                 ),
             )
+        }
+        // Only once the draft is on screen: the files may already be there.
+        draftFiles?.let { job ->
+            viewModelScope.launch {
+                val (files, complete) = job.await()
+                editDraft { d ->
+                    if (d.savedId != mail.id || !d.attachmentsPending) d
+                    else d.copy(attachments = files + d.attachments, attachmentsPending = false, attachmentsMissing = !complete)
+                }
+            }
+        }
+    }
+
+    /** The attachments of the saved message [id], read from its copy on the server, and whether all of them came. */
+    private suspend fun savedFiles(id: Long): Pair<List<OutAttachment>, Boolean> {
+        val listed = repo.attachmentsOrNull(id) ?: return emptyList<OutAttachment>() to false
+        val files = listed.mapNotNull { info ->
+            repo.attachmentFile(id, info)?.let { file -> runCatching { OutAttachment(info.filename, info.mimeType, file.readBytes()) }.getOrNull() }
+        }
+        return files to (files.size == listed.size)
+    }
+
+    /** The attachments of the draft being fetched when it was reopened (null: none to fetch). */
+    private var draftFiles: kotlinx.coroutines.Deferred<Pair<List<OutAttachment>, Boolean>>? = null
+
+    /**
+     * Runs [action] with the draft once its saved attachments are in: they are not lost when the message is closed
+     * or sent before they arrived.
+     */
+    private fun withFiles(d: Draft, action: (Draft) -> Unit) {
+        val job = draftFiles?.takeIf { d.attachmentsPending }
+        if (job == null) return action(d)
+        viewModelScope.launch {
+            val (files, complete) = job.await()
+            action(d.copy(attachments = files + d.attachments, attachmentsPending = false, attachmentsMissing = !complete))
         }
     }
 
     /** Leaves the compose screen: an empty draft is dropped, anything else is kept in Drafts. */
     fun closeCompose(me: String) {
-        val d = ui.value.draft ?: return
+        val draft = ui.value.draft ?: return
         ui.update { it.copy(draft = null) }
+        withFiles(draft) { d -> keepDraft(d, me) }
+    }
+
+    private fun keepDraft(d: Draft, me: String) {
         if (d.to.isNotBlank() || d.subject.isNotBlank() || d.body.isNotBlank()) {
             val store = sender(d.fromAccountId)
             // Saved once, on leaving (never while typing), in place of the copy it was reopened from: one draft only.
             val sameAccount = d.savedId != null && d.savedAccountId.orEmpty() == d.fromAccountId.orEmpty()
-            if (d.savedId != null && !sameAccount) sender(d.savedAccountId).discardDraft(d.savedId)
-            store.saveDraft(d.toMail(store.nextId(), me, Folder.DRAFTS), replacing = d.savedId.takeIf { sameAccount })
+            // Attachments that could not be fetched again: the old copy, which has them, is kept beside the new one.
+            val replace = d.savedId.takeIf { sameAccount && !d.attachmentsMissing }
+            if (d.savedId != null && !sameAccount && !d.attachmentsMissing) sender(d.savedAccountId).discardDraft(d.savedId)
+            store.saveDraft(d.toMail(store.nextId(), me, Folder.DRAFTS), replacing = replace)
             ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.done_draft_saved, emptyList())) }
-        } else if (d.savedId != null) {
+        } else if (d.savedId != null && !d.attachmentsMissing) {
             // Everything was erased: the draft goes away instead of staying empty.
             sender(d.savedAccountId).discardDraft(d.savedId)
         }
@@ -446,6 +496,8 @@ class MailViewModel(
 
     /** After sending (or scheduling) a reopened draft, its saved copy is no longer needed, here or on the server. */
     private fun dropSavedDraft(d: Draft) {
+        // Not if its attachments could not be fetched again: they are still in it.
+        if (d.attachmentsMissing) return
         d.savedId?.let { sender(d.savedAccountId).discardDraft(it) }
     }
 
@@ -454,8 +506,12 @@ class MailViewModel(
      * a saved row, so it goes out even if the app closes meanwhile, and Undo takes it back into the editor.
      */
     fun send(me: String, undoMillis: Long = 0, at: Long? = null) {
-        val d = ui.value.draft ?: return
+        val draft = ui.value.draft ?: return
         ui.update { it.copy(draft = null) }
+        withFiles(draft) { d -> deliver(d, me, undoMillis, at) }
+    }
+
+    private fun deliver(d: Draft, me: String, undoMillis: Long, at: Long?) {
         val store = sender(d.fromAccountId)
         val mail = d.toMail(store.nextId(), me, Folder.SENT)
         val sendAt = at ?: undoMillis.takeIf { it > 0 }?.let { System.currentTimeMillis() + it }
@@ -486,7 +542,10 @@ class MailViewModel(
         var finalBody = body
         var finalHtml = html
         var images = emptyList<com.cemail.app.data.gmail.InlineImage>()
-        signatureHtml?.let { signature ->
+        // A draft keeps only a mark of it: the signature is put back, as it is then, when the draft is reopened.
+        if (folder == Folder.DRAFTS && signatureHtml != null) {
+            finalHtml = (html ?: SignatureHtml.plainToHtml(body)) + SIGNATURE_MARK
+        } else signatureHtml?.let { signature ->
             val (merged, inline) = SignatureHtml.merge(html ?: SignatureHtml.plainToHtml(body), signature)
             finalHtml = merged
             images = inline
@@ -587,4 +646,7 @@ const val MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
 /** Mark inside a saved draft: which message the draft answers (its original is quoted again when the draft is reopened). */
 const val QUOTE_MARK_PREFIX = "<div data-cemail-quote=\""
 const val QUOTE_MARK_SUFFIX = "\"></div>"
+/** In a saved draft: it ends with the account's signature (added again when it is reopened). */
+const val SIGNATURE_MARK = "<div data-cemail-signature=\"\"></div>"
+private val SIGNATURE_MARK_FOUND = Regex("""<div data-cemail-signature(?:="")?></div>""")
 private val QUOTE_MARK = Regex("""<div data-cemail-quote="(\d+)"></div>""")

@@ -59,9 +59,14 @@ class UnifiedMailRepository(private val accounts: List<MailRepository>, scope: C
         accounts.map { async { it.refreshArchive() } }.awaitAll().all { it }
     }
 
-    override suspend fun attachments(id: Long): List<com.cemail.app.data.gmail.AttachmentInfo> {
-        for (account in accounts) account.attachments(id).takeIf { it.isNotEmpty() }?.let { return it }
-        return emptyList()
+    override suspend fun attachmentsOrNull(id: Long): List<com.cemail.app.data.gmail.AttachmentInfo>? {
+        // The other accounts answer "none" at once; null only if the message's own account could not list them.
+        var failed = false
+        for (account in accounts) {
+            val found = account.attachmentsOrNull(id)
+            if (found == null) failed = true else if (found.isNotEmpty()) return found
+        }
+        return if (failed) null else emptyList()
     }
 
     override suspend fun attachmentFile(id: Long, attachment: com.cemail.app.data.gmail.AttachmentInfo): java.io.File? {

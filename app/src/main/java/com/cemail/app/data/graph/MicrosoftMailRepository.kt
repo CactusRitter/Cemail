@@ -522,13 +522,13 @@ class MicrosoftMailRepository(
         }
     }
 
-    override suspend fun attachments(id: Long): List<AttachmentInfo> = withContext(Dispatchers.IO) {
+    override suspend fun attachmentsOrNull(id: Long): List<AttachmentInfo>? = withContext(Dispatchers.IO) {
         val remote = dao.remoteIdOf(id, accountId) ?: return@withContext emptyList()
         try {
             api.attachments(remote)
         } catch (e: Exception) {
             AppLog.e("attach", "could not list attachments", e)
-            emptyList()
+            null
         }
     }
 

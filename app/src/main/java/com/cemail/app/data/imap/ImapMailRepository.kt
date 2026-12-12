@@ -467,14 +467,14 @@ class ImapMailRepository(
         }
     }
 
-    override suspend fun attachments(id: Long): List<AttachmentInfo> = withContext(Dispatchers.IO) {
+    override suspend fun attachmentsOrNull(id: Long): List<AttachmentInfo>? = withContext(Dispatchers.IO) {
         val remote = dao.remoteIdOf(id, accountId) ?: return@withContext emptyList()
         val (path, uid) = parseRemote(remote)
         try {
             client.withStore { store -> client.inFolder(store, path, readOnly = true) { client.attachments(it, uid) } }
         } catch (e: Exception) {
             AppLog.e("attach", "could not list attachments", e)
-            emptyList()
+            null
         }
     }
 

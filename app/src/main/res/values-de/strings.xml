@@ -241,7 +241,8 @@
     <string name="compose_cc">Cc</string>
     <string name="compose_bcc">Bcc</string>
     <string name="compose_copies_toggle">Cc und Bcc anzeigen</string>
-    <string name="compose_unsaved">Anhänge werden in gespeicherten Entwürfen nicht behalten.</string>
+    <string name="compose_attachments_loading">Die Anhänge des Entwurfs werden geladen …</string>
+    <string name="compose_attachments_missing">Einige Anhänge dieses Entwurfs konnten nicht geladen werden (keine Verbindung?). Seine frühere Kopie mit den Anhängen bleibt in den Entwürfen.</string>
     <string name="format_bold">Fett</string>
     <string name="format_italic">Kursiv</string>
     <string name="format_underline">Unterstrichen</string>

@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Borradores: la firma con formato ya no se guarda dentro del borrador (solo una marca de que la llevaba). Al reabrirlo vuelve la firma actual de la cuenta, debajo del texto y con su aspecto; si se quitó con la X, sigue quitada. Los borradores antiguos y los escritos en otras apps quedan como estaban. Si un borrador de Cemail se envía desde Gmail o Outlook, sale sin firma.
+- Borradores con adjuntos: al reabrirlos, los adjuntos se descargan de su copia en el servidor (antes se perdían al volver a guardar o enviar). Cerrar o enviar antes de que lleguen los espera; si no se pueden bajar (sin conexión), se avisa y la copia anterior, con ellos, se queda en Borradores. Desaparece el aviso «Los adjuntos no se guardan en los borradores».
 
 ## 2.10.5 — 2026-12-11
 - Citas escritas en el correo: las fechas con el nombre del mes y el año («15. Januar 2027») se leen en los tres idiomas, sea cual sea el del correo; antes fallaban en correos bilingües (parte inglesa con la fecha en alemán).

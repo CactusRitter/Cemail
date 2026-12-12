@@ -25,7 +25,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/`. Lo compartido: `CeKit/doc
 
 ## Redactar y enviar
 - Para/Cc/Cco, selector de remitente, formato, adjuntos (ui/mail/ComposeScreen.kt); contactos del teléfono (data/mail/Contacts.kt)
-- Enviar más tarde (OutboxWorker.kt); deshacer envío 5-30 s (data/mail/Outbox.kt); borradores en servidor y teléfono
+- Enviar más tarde (OutboxWorker.kt); deshacer envío 5-30 s (data/mail/Outbox.kt); borradores en servidor y teléfono (sin la firma HTML, que vuelve al reabrir por la marca `data-cemail-signature`; los adjuntos se bajan del servidor al reabrir, ui/mail/MailViewModel.kt)
 - Firmas HTML por cuenta, importables (data/gmail/SignatureHtml.kt)
 
 ## Búsqueda, avisos y accesos
