@@ -265,7 +265,8 @@ class ImapClient(private val config: ImapConfig) {
                 for (i in 0 until multipart.count) walk(multipart.getBodyPart(i), if (path.isEmpty()) "$i" else "$path.$i")
             } else {
                 val name = part.fileName?.let { MimeUtility.decodeText(it) }
-                val inlineImage = part.isMimeType("image/*") && (part as? javax.mail.internet.MimePart)?.contentID != null
+                val inlineImage = part.isMimeType("image/*") && (part as? javax.mail.internet.MimePart)?.contentID != null &&
+                    !Part.ATTACHMENT.equals(part.disposition, ignoreCase = true)
                 if (name != null && !inlineImage && !part.isMimeType("text/html")) {
                     found += AttachmentInfo(path, name, part.contentType.substringBefore(';').trim(), maxOf(part.size, 0))
                 }
