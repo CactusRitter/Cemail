@@ -11,7 +11,9 @@ class OutAttachment(val name: String, val mimeType: String, val bytes: ByteArray
 object AttachmentFinder {
     /**
      * The real attachments of [message]: parts with a file name that Gmail keeps as a separate download.
-     * Pictures that belong to the message body (they have a Content-ID) are shown inside it instead.
+     * Pictures that belong to the message body (they have a Content-ID and are not marked as attachments)
+     * are shown inside it instead. Gmail also gives a Content-ID to ordinary attached photos, so the
+     * `Content-Disposition: attachment` mark wins.
      */
     fun find(message: GmailMessage): List<AttachmentInfo> {
         val found = mutableListOf<AttachmentInfo>()
@@ -19,7 +21,8 @@ object AttachmentFinder {
             val id = part.body?.attachmentId
             if (part.filename.isNotBlank() && id != null) {
                 val inlinePicture = part.mimeType.startsWith("image/", ignoreCase = true) &&
-                    part.headers.any { it.name.equals("Content-ID", true) }
+                    part.headers.any { it.name.equals("Content-ID", true) } &&
+                    part.headers.none { it.name.equals("Content-Disposition", true) && it.value.trim().startsWith("attachment", true) }
                 if (!inlinePicture) {
                     found += AttachmentInfo(id, part.filename, part.mimeType.ifBlank { "application/octet-stream" }, part.body.size)
                 }

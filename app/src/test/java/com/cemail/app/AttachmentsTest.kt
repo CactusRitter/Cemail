@@ -26,12 +26,13 @@ class AttachmentsTest {
                     part("factura.pdf", "application/pdf", "att1"),
                     part("logo.png", "image/png", "att2", Header("Content-ID", "<logo>")),
                     part("foto.jpg", "image/jpeg", "att3"),
+                    part("2026-12-16.png", "image/png", "att5", Header("Content-ID", "<f_x>"), Header("Content-Disposition", "attachment; filename=\"2026-12-16.png\"")),
                     MessagePart(mimeType = "multipart/related", parts = listOf(part("datos.xlsx", "application/vnd.ms-excel", "att4"))),
                 ),
             ),
         )
         val names = AttachmentFinder.find(message).map { it.filename }
-        assertEquals(listOf("factura.pdf", "foto.jpg", "datos.xlsx"), names)
+        assertEquals(listOf("factura.pdf", "foto.jpg", "2026-12-16.png", "datos.xlsx"), names)
     }
 
     @Test
