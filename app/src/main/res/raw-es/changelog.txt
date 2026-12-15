@@ -1,3 +1,7 @@
+## 2.10.6
+- Fotos adjuntas que no se veían (por ejemplo las enviadas desde la app de Gmail): ahora salen en la lista de adjuntos.
+- Borradores: la firma con formato ya no se guarda dentro del borrador; al reabrirlo vuelve la firma actual de la cuenta. Los adjuntos de los borradores reabiertos se descargan de nuevo en vez de perderse.
+
 ## 2.10.5
 - Citas escritas en un correo: las fechas con el mes en letra («15 de enero de 2027», «15. Januar 2027», «15 January 2027») se leen ahora en los tres idiomas. Las reservas escritas en dos idiomas ya ofrecen «Añadir al calendario».
 

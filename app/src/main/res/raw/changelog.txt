@@ -1,3 +1,7 @@
+## 2.10.6
+- Attached photos that were hidden (for example photos sent from the Gmail app) now appear in the attachment list.
+- Drafts: the formatted signature is no longer stored inside the draft; reopening it brings back the account's current signature. Attachments of reopened drafts are downloaded again instead of being lost.
+
 ## 2.10.5
 - Appointments written in a message: dates with the month spelled out ("15 January 2027", "15. Januar 2027", "15 de enero de 2027") are now read in all three languages. Bookings written in two languages now offer "Add to calendar".
 

@@ -1,3 +1,7 @@
+## 2.10.6
+- Angehängte Fotos, die nicht angezeigt wurden (z. B. aus der Gmail-App gesendete), erscheinen jetzt in der Anhangsliste.
+- Entwürfe: Die formatierte Signatur wird nicht mehr im Entwurf gespeichert; beim erneuten Öffnen erscheint die aktuelle Signatur des Kontos. Anhänge wieder geöffneter Entwürfe werden erneut geladen, statt verloren zu gehen.
+
 ## 2.10.5
 - Termine im Text einer Nachricht: Daten mit ausgeschriebenem Monat („15. Januar 2027“, „15 January 2027“, „15 de enero de 2027“) werden jetzt in allen drei Sprachen erkannt. Zweisprachige Bestätigungen bieten jetzt „Zum Kalender hinzufügen“ an.
 
