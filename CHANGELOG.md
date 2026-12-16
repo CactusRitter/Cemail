@@ -4,6 +4,7 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Icono nuevo: símbolo centrado y punto coral arriba a la derecha, igual en todas las apps Ce.
 
 ## 2.10.6 — 2026-12-15
 - Borradores: la firma con formato ya no se guarda dentro del borrador (solo una marca de que la llevaba). Al reabrirlo vuelve la firma actual de la cuenta, debajo del texto y con su aspecto; si se quitó con la X, sigue quitada. Los borradores antiguos y los escritos en otras apps quedan como estaban. Si un borrador de Cemail se envía desde Gmail o Outlook, sale sin firma.
