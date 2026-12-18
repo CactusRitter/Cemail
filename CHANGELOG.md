@@ -5,6 +5,7 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 - Por dentro: los títulos de grupo de Ajustes vienen de CeKit (mismo aspecto).
+- Por dentro: los dos selectores de archivo y la pregunta de restaurar la copia salen de CeKit (el mismo código que Cenotes y Celander); el flujo de Cemail no cambia (sin casillas).
 
 ## 2.10.8 — 2026-12-18
 - Por dentro: la columna movible de Ajustes y el centrado de tableta vienen ahora de CeKit, el mismo código en todas las apps Ce.

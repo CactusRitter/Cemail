@@ -184,12 +184,11 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
         return@AnimatedContent
     }
     if (acc.accounts.isEmpty() && !acc.demo) {
-        var restoreMessage by rememberSaveable { mutableStateOf<Int?>(null) }
-        val backupFiles = com.cemail.app.ui.settings.rememberBackupLaunchers { restoreMessage = it }
+        val backupFiles = com.cemail.app.ui.settings.rememberBackupLaunchers()
         Box(Modifier.fillMaxSize()) {
             SignInScreen(
                 acc, startSignIn, accountVm::useDemo, onMicrosoft = startMicrosoft, onImap = { imapForm = IMAP_PLAIN }, onYahoo = { imapForm = IMAP_YAHOO },
-                onRestore = backupFiles.restore, restoreMessage = restoreMessage,
+                onRestore = backupFiles.restore, restoreMessage = backupFiles.message,
                 accountsToAdd = accountsToAdd, onAddRestored = addRestored, onForgetRestored = backup::forgetAccountsToAdd,
             )
             backupFiles.dialog()

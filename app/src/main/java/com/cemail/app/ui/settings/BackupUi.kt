@@ -1,5 +1,13 @@
 package com.cemail.app.ui.settings
 
+import android.net.Uri
+import com.ce.kit.backup.NotABackupException
+import com.ce.kit.ui.settings.BackupController
+import com.ce.kit.ui.settings.BackupDialogs
+import com.ce.kit.ui.settings.BackupOps
+import com.ce.kit.ui.settings.BackupTexts
+import com.ce.kit.ui.settings.rememberBackupController
+import com.ce.kit.ui.settings.rememberBackupFiles
 import com.ce.kit.ui.settings.ChoiceChip
 import com.ce.kit.ui.SoftButton
 import com.ce.kit.ui.settings.SettingsCard
@@ -36,70 +44,75 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Saving the backup to a file the user picks, and restoring one. */
-class BackupLaunchers(val save: () -> Unit, val restore: () -> Unit, val dialog: @Composable () -> Unit)
+class BackupLaunchers(private val controller: BackupController, val save: () -> Unit, val restore: () -> Unit, val dialog: @Composable () -> Unit) {
+    /** What to say about the last save or restore (null before any). */
+    val message: String? get() = controller.message
+}
 
 /**
- * The two file pickers of the backup (a .zip, see data/backup/Backup.kt), and the question before restoring. The work
- * runs in the app's scope (a restore that changes the language recreates the screen); [onResult] gets the text to show
- * when it ends.
+ * The two file pickers of the backup (a .zip, see data/backup/Backup.kt), and the question before restoring. Cemail has
+ * nothing to choose, so it uses the common backup with no sections: the restore just asks to confirm. The work runs in
+ * the app's scope (a restore that changes the language recreates the screen).
  */
 @Composable
-fun rememberBackupLaunchers(onResult: (Int) -> Unit): BackupLaunchers {
+fun rememberBackupLaunchers(): BackupLaunchers {
     val context = LocalContext.current
     val app = context.applicationContext as CemailApplication
-    val report by rememberUpdatedState(onResult)
-    // The backup that was picked and read, waiting for the user to confirm it.
-    var picked by remember { mutableStateOf<JsonObject?>(null) }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        app.appScope.launch(Dispatchers.Main) {
-            val ok = runCatching { app.backup.export(app.contentResolver.openOutputStream(uri)!!) }
-                .onFailure { com.ce.kit.log.AppLog.e("backup", "the backup could not be saved", it) }.isSuccess
-            report(if (ok) R.string.backup_saved else R.string.backup_failed)
-        }
-    }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        app.appScope.launch(Dispatchers.Main) {
-            val backup = try {
-                withContext(Dispatchers.IO) { app.contentResolver.openInputStream(uri)!!.use { app.backup.read(it) } }
-            } catch (e: Exception) {
-                com.ce.kit.log.AppLog.e("backup", "the backup could not be read", e)
-                report(R.string.backup_failed)
-                return@launch
-            }
-            if (backup == null) report(R.string.backup_invalid) else picked = backup
-        }
-    }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val controller = rememberBackupController(remember(app) { CemailBackupOps(app, resources) }, emptyList(), TEXTS, app.appScope)
+    val files = rememberBackupFiles(controller)
     // Not drawn here: a GlassDialog fills the box it is in, so the screen that owns the launchers calls
     // [BackupLaunchers.dialog] as the last child of its full-screen Box.
-    val dialog: @Composable () -> Unit = {
-      picked?.let { backup ->
-        com.ce.kit.ui.GlassDialog(
-            visible = true,
-            title = stringResource(R.string.backup_restore_title),
-            message = stringResource(R.string.backup_restore_body),
-            confirmLabel = stringResource(R.string.backup_restore_confirm),
-            onConfirm = {
-                picked = null
-                app.appScope.launch(Dispatchers.Main) {
-                    val ok = runCatching { app.backup.restore(backup) }
-                        .onFailure { com.ce.kit.log.AppLog.e("backup", "the backup could not be restored", it) }.isSuccess
-                    report(if (ok) R.string.backup_restored else R.string.backup_failed)
-                }
-            },
-            onDismiss = { picked = null },
-        )
-      }
+    return BackupLaunchers(controller, files.create, files.restore) { BackupDialogs(controller) }
+}
+
+private val TEXTS = BackupTexts(
+    title = R.string.backup_title,
+    summary = R.string.backup_body,
+    create = R.string.backup_export,
+    import = R.string.backup_import,
+    working = R.string.backup_restored, // unused: Cemail draws its own page and shows no "working" line
+    createTitle = R.string.backup_title,
+    createConfirm = R.string.backup_export,
+    restoreTitle = R.string.backup_restore_title,
+    restoreConfirm = R.string.backup_restore_confirm,
+    notThisApp = R.string.backup_invalid,
+    tooNew = R.string.backup_invalid,
+    failed = R.string.backup_failed,
+    restoreBody = R.string.backup_restore_body,
+)
+
+private class CemailBackupOps(private val app: CemailApplication, private val resources: android.content.res.Resources) : BackupOps {
+    // The backup that was picked and read, waiting for the user to confirm it.
+    private var picked: JsonObject? = null
+
+    override suspend fun inspect(uri: Uri): Set<String> {
+        val backup = try {
+            withContext(Dispatchers.IO) { app.contentResolver.openInputStream(uri)!!.use { app.backup.read(it) } }
+        } catch (e: Exception) {
+            com.ce.kit.log.AppLog.e("backup", "the backup could not be read", e)
+            throw e
+        }
+        picked = backup ?: throw NotABackupException()
+        return emptySet()
     }
+
+    override suspend fun export(uri: Uri, chosen: Set<String>): String {
+        runCatching { app.backup.export(app.contentResolver.openOutputStream(uri)!!) }
+            .onFailure { com.ce.kit.log.AppLog.e("backup", "the backup could not be saved", it); throw it }
+        return resources.getString(R.string.backup_saved)
+    }
+
+    override suspend fun import(uri: Uri, chosen: Set<String>): String {
+        val backup = picked ?: throw NotABackupException()
+        picked = null
+        runCatching { app.backup.restore(backup) }
+            .onFailure { com.ce.kit.log.AppLog.e("backup", "the backup could not be restored", it); throw it }
+        return resources.getString(R.string.backup_restored)
+    }
+
     // A date in the name tells the copies apart; ISO, because a local date can have slashes.
-    val fileName = stringResource(R.string.backup_file, java.time.LocalDate.now().toString())
-    return BackupLaunchers(
-        save = { save.launch(fileName) },
-        // Any file: a .zip is often typed loosely by the providers (Drive…) and would show greyed out; read() checks it.
-        restore = { open.launch(arrayOf("*/*")) },
-        dialog = dialog,
-    )
+    override fun fileName(chosen: Set<String>, date: String) = resources.getString(R.string.backup_file, date)
 }
 
 /**

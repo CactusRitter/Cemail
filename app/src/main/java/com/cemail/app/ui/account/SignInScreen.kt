@@ -51,7 +51,7 @@ fun SignInScreen(
     /** Opens a backup file (a new phone: settings first, then the accounts it lists). */
     onRestore: () -> Unit = {},
     /** What came of the last restore (or save), or null. */
-    @StringRes restoreMessage: Int? = null,
+    restoreMessage: String? = null,
     /** The accounts of a restored backup, still to be signed in again. */
     accountsToAdd: List<BackupAccount> = emptyList(),
     onAddRestored: (BackupAccount) -> Unit = {},
@@ -106,7 +106,7 @@ fun SignInScreen(
                 if (com.cemail.app.BuildConfig.DEBUG) SoftButton(stringResource(R.string.sign_in_demo), onDemo)
                 SoftButton(stringResource(R.string.sign_in_restore), onRestore)
                 restoreMessage?.let {
-                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    Text(it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                 }
             }
         }

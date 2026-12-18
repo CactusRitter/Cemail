@@ -164,8 +164,7 @@ fun SettingsScreen(
 ) {
     // Owned here, not in BackupPage: the restore question is a GlassDialog, which fills its parent, so it goes in the
     // full-screen Box below and not inside the scrolling page.
-    var backupMessage by remember { mutableStateOf<Int?>(null) }
-    val backupFiles = rememberBackupLaunchers { backupMessage = it }
+    val backupFiles = rememberBackupLaunchers()
     val goBack = { SettingsRoute.parent(route)?.let(onRoute) ?: onClose() }
     val account = SettingsRoute.accountId(route)?.let { id -> accounts.firstOrNull { it.id == id } }
     val title = when {
@@ -203,7 +202,7 @@ fun SettingsScreen(
             target == SettingsRoute.NOTIFICATIONS -> NotificationsPage(settings, repo)
             target == SettingsRoute.APPEARANCE -> AppearancePage(settings, repo)
             target == SettingsRoute.DIAGNOSTICS -> com.ce.kit.ui.update.DiagnosticsPage()
-            target == SettingsRoute.BACKUP -> BackupPage(backupFiles, backupMessage, onAddRestored)
+            target == SettingsRoute.BACKUP -> BackupPage(backupFiles, onAddRestored)
             target == SettingsRoute.UPDATES -> com.ce.kit.ui.update.UpdatesPage(settings.checkUpdates, repo::setCheckUpdates, com.ce.kit.ui.settings.rememberRawText(R.raw.changelog))
             else -> Unit // an account that was just removed: the screen is on its way out
         }
@@ -453,7 +452,7 @@ private fun AppearancePage(settings: AppSettings, repo: SettingsRepository) {
  * (see data/backup/Backup.kt). Below, the accounts of a restored backup that still have to be signed in again.
  */
 @Composable
-private fun BackupPage(files: BackupLaunchers, message: Int?, onAddRestored: (BackupAccount) -> Unit) {
+private fun BackupPage(files: BackupLaunchers, onAddRestored: (BackupAccount) -> Unit) {
     val backup = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.cemail.app.CemailApplication).backup
     val toAdd by backup.accountsToAdd.collectAsStateWithLifecycle(emptyList())
     SettingsCard {
@@ -464,7 +463,7 @@ private fun BackupPage(files: BackupLaunchers, message: Int?, onAddRestored: (Ba
             ChoiceChip(stringResource(R.string.backup_export), false, onClick = files.save)
             ChoiceChip(stringResource(R.string.backup_import), false, onClick = files.restore)
         }
-        message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+        files.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
     }
     AccountsToAdd(toAdd, onAddRestored, backup::forgetAccountsToAdd)
 }
