@@ -1,3 +1,8 @@
+## 2.10.8
+- Intern: Die verschiebbare Einstellungsspalte und die Tablet-Zentrierung kommen jetzt aus CeKit, derselbe Code in allen Ce-Apps.
+- Das Menü (☰) öffnet sich nicht mehr durch Wischen vom Rand, nur noch mit seiner Taste, gleich in allen Ce-Apps. Wischen schließt es weiterhin.
+- Bei geöffneter Nachricht oder geöffnetem Entwurf schließt ein Tippen außerhalb das Menü, wie in den anderen Ce-Apps.
+
 ## 2.10.7
 - Neues Symbol: das Zeichen in der Mitte und ein Korallenpunkt oben rechts, gleich in allen Ce-Apps.
 

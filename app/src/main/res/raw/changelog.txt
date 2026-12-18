@@ -1,3 +1,8 @@
+## 2.10.8
+- Under the hood: the movable Settings column and the tablet centring now come from CeKit, the same code in all Ce apps.
+- The menu (☰) no longer opens by swiping from the edge: only with its button, the same in all Ce apps. Swiping still closes it.
+- With a message or a draft open, a tap outside the menu closes it, as in the other Ce apps.
+
 ## 2.10.7
 - New icon: the symbol is centred, with a coral dot at the top right, the same in all Ce apps.
 

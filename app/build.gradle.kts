@@ -25,8 +25,8 @@ android {
         applicationId = "com.cemail.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 122
-        versionName = "2.10.7"
+        versionCode = 123
+        versionName = "2.10.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
