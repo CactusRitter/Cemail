@@ -113,7 +113,7 @@ class SettingsRepository(context: Context) {
         transparency = common.transparency,
         checkUpdates = common.checkUpdates,
         listOnRight = prefs.getBoolean(KEY_LIST_RIGHT, false),
-        settingsDock = prefs.getInt(KEY_SETTINGS_DOCK, 0).coerceIn(-1, 1),
+        settingsDock = common.settingsDock,
         alwaysShowImages = prefs.getBoolean(KEY_IMAGES, false),
         darkMail = prefs.getBoolean(KEY_DARK_MAIL, true),
         syncWindow = prefs.getInt(KEY_SYNC_WINDOW, 0),
@@ -229,7 +229,7 @@ class SettingsRepository(context: Context) {
     }
 
     fun setSettingsDock(value: Int) {
-        prefs.edit().putInt(KEY_SETTINGS_DOCK, value.coerceIn(-1, 1)).apply()
+        prefs.edit().putInt(com.ce.kit.settings.CommonKeys().settingsDock, value.coerceIn(-1, 1)).apply()
         _state.value = _state.value.copy(settingsDock = value.coerceIn(-1, 1))
     }
 
@@ -389,7 +389,6 @@ class SettingsRepository(context: Context) {
         const val KEY_SKIN = "skin"
         const val KEY_DEPTH = "depth_3d"
         const val KEY_LIST_RIGHT = "list_right"
-        const val KEY_SETTINGS_DOCK = "settings_dock"
         const val KEY_ACCOUNT_LABEL = "account_label_"
         const val KEY_SENDER_NAME = "account_sender_"
         const val KEY_ACCOUNT_COLOR = "account_color_"
