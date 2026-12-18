@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.format.Formatter
 import android.view.View
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -119,6 +118,7 @@ fun ComposeScreen(
         unfocusedIndicatorColor = Color.Transparent,
     )
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val scope = rememberCoroutineScope()
     // Android's autofill would put the same e-mail address into To, Cc, Bcc, subject and body at once: these
     // fields are not a form to fill in, so autofill is turned off for the whole screen.
@@ -133,7 +133,7 @@ fun ComposeScreen(
         scope.launch {
             // Files are read here, off the main thread, and kept in memory until the message is sent.
             val files = withContext(Dispatchers.IO) { uris.mapNotNull { readAttachment(context, it) } }
-            if (!vm.attach(files)) Toast.makeText(context, R.string.compose_attach_too_big, Toast.LENGTH_LONG).show()
+            if (!vm.attach(files)) snack.show(context, R.string.compose_attach_too_big)
         }
     }
 
@@ -499,7 +499,7 @@ fun ComposeScreen(
                 PillIcon(
                     CemailIcons.Snooze, stringResource(R.string.compose_schedule), {
                         if (hasRecipientProblem(draft.to, draft.cc, draft.bcc)) {
-                            Toast.makeText(context, R.string.compose_recipient_problem, Toast.LENGTH_LONG).show()
+                            snack.show(context, R.string.compose_recipient_problem)
                         } else {
                             scheduling = true
                         }
@@ -509,7 +509,7 @@ fun ComposeScreen(
                 PillIcon(
                     Icons.AutoMirrored.Filled.Send, stringResource(R.string.compose_send), {
                         if (hasRecipientProblem(draft.to, draft.cc, draft.bcc)) {
-                            Toast.makeText(context, R.string.compose_recipient_problem, Toast.LENGTH_LONG).show()
+                            snack.show(context, R.string.compose_recipient_problem)
                         } else {
                             val undoSeconds = (context.applicationContext as com.cemail.app.CemailApplication).settings.state.value.undoSendSeconds
                             vm.send(me, undoMillis = undoSeconds * 1000L)

@@ -1,6 +1,5 @@
 package com.cemail.app.ui.mail
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -53,6 +52,7 @@ fun QuickButton(
 ) {
     if (action == QuickAction.NONE || (action == QuickAction.ACCOUNT && acc.accounts.size < 2)) return
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val active = (action == QuickAction.UNREAD && filter == ListFilter.UNREAD) || (action == QuickAction.STARRED && filter == ListFilter.STARRED)
     val label = stringResource(
         when (action) {
@@ -82,7 +82,7 @@ fun QuickButton(
                         val stops = listOf<String?>(null) + acc.accounts.map { it.id }
                         val next = stops[(stops.indexOf(acc.selectedId) + 1) % stops.size]
                         onSelectAccount(next)
-                        Toast.makeText(context, String.format(showingFormat, next?.let { names[it] } ?: allName), Toast.LENGTH_SHORT).show()
+                        snack.show(String.format(showingFormat, next?.let { names[it] } ?: allName))
                     }
                     QuickAction.NONE -> Unit
                 }

@@ -218,6 +218,7 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
 
     // A request from outside (launcher menu, widget, another app): switch to the right account first, then carry it out.
     val context = androidx.compose.ui.platform.LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val request by Launches.pending.collectAsStateWithLifecycle()
     LaunchedEffect(request, acc.selectedId, vm) {
         val r = request ?: return@LaunchedEffect
@@ -270,7 +271,7 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
                         !vm.attach(files) -> R.string.compose_attach_too_big
                         else -> null
                     }
-                    problem?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                    problem?.let { snack.show(context, it) }
                 }
             }
         }

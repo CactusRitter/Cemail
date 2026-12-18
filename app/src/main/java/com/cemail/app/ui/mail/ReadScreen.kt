@@ -90,7 +90,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.width
-import android.widget.Toast
 import kotlinx.coroutines.launch
 import com.cemail.app.R
 import com.cemail.app.data.gmail.HtmlSanitizer
@@ -134,6 +133,7 @@ fun ReadScreen(
     // Invitations (.ics), or else appointments written in the text, once the message is read.
     val invites = rememberInvites(loaded?.takeIf { it.id == summary.id }, vm)
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val one = setOf(mail.id)
     // The labels of the account that owns the message (in the unified inbox the drawer shows none).
@@ -440,7 +440,7 @@ fun ReadScreen(
                         scope.launch {
                             val file = vm.emlFile(mail.id)
                             if (file == null) {
-                                Toast.makeText(context, R.string.eml_failed, Toast.LENGTH_LONG).show()
+                                snack.show(context, R.string.eml_failed)
                             } else {
                                 shareFile(context, file, "message/rfc822")
                             }
@@ -548,6 +548,7 @@ private fun MoreMenu(onDismiss: () -> Unit, items: List<PanelItem>) {
 private fun ThreadCard(thread: List<Mail>, vm: MailViewModel) {
     var expanded by remember(thread.firstOrNull()?.threadId) { mutableStateOf(false) }
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     Column(
         Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card),
     ) {
@@ -709,6 +710,7 @@ private val SUBJECT_PREFIX = Regex("""^\s*(re|rv|aw|sv|fwd?|wg|tr)\s*:""", Regex
 @Composable
 private fun UnsubscribeDialog(sender: String, accountId: String, info: com.cemail.app.data.mail.UnsubscribeInfo, vm: MailViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val body = when {
         info.oneClick -> R.string.unsub_body_oneclick
@@ -725,12 +727,12 @@ private fun UnsubscribeDialog(sender: String, accountId: String, info: com.cemai
             when {
                 info.oneClick -> scope.launch {
                     val ok = com.cemail.app.data.mail.Unsubscribe.postOneClick(info.https.orEmpty())
-                    Toast.makeText(context, if (ok) R.string.unsub_done else R.string.unsub_failed, Toast.LENGTH_LONG).show()
+                    snack.show(context, if (ok) R.string.unsub_done else R.string.unsub_failed)
                 }
                 info.https != null -> try {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.https)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Exception) {
-                    Toast.makeText(context, R.string.unsub_failed, Toast.LENGTH_LONG).show()
+                    snack.show(context, R.string.unsub_failed)
                 }
                 info.mailto != null -> vm.newDraft(Draft(to = info.mailto, subject = info.mailtoSubject ?: "unsubscribe", fromAccountId = accountId.takeIf { it.isNotBlank() }))
             }

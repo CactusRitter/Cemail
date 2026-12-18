@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +51,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AttachmentRow(messageId: Long, attachments: List<AttachmentInfo>, vm: MailViewModel) {
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val scope = rememberCoroutineScope()
     var busy by remember(messageId) { mutableStateOf<String?>(null) }
 
@@ -61,7 +61,7 @@ fun AttachmentRow(messageId: Long, attachments: List<AttachmentInfo>, vm: MailVi
         scope.launch {
             val file = vm.attachmentFile(messageId, a)
             busy = null
-            if (file == null) Toast.makeText(context, R.string.attachment_download_failed, Toast.LENGTH_LONG).show() else then(file)
+            if (file == null) snack.show(context, R.string.attachment_download_failed) else then(file)
         }
     }
 
@@ -73,7 +73,7 @@ fun AttachmentRow(messageId: Long, attachments: List<AttachmentInfo>, vm: MailVi
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        Modifier.clickable(role = Role.Button) { fetch(a) { openFile(context, it, a.mimeType) } }.padding(vertical = 8.dp),
+                        Modifier.clickable(role = Role.Button) { fetch(a) { openFile(context, snack, it, a.mimeType) } }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -103,12 +103,12 @@ fun AttachmentRow(messageId: Long, attachments: List<AttachmentInfo>, vm: MailVi
 
 private fun uriFor(context: Context, file: File) = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
-private fun openFile(context: Context, file: File, mime: String) {
+private fun openFile(context: Context, snack: com.ce.kit.ui.SnackController, file: File, mime: String) {
     val open = Intent(Intent.ACTION_VIEW).setDataAndType(uriFor(context, file), mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
         context.startActivity(open)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.attachment_open_failed, Toast.LENGTH_LONG).show()
+        snack.show(context, R.string.attachment_open_failed)
     }
 }
 

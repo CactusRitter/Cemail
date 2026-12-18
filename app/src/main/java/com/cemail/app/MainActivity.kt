@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     // Only where there are two panes: on a phone (or a closed foldable) the option is not shown nor applied.
                     com.ce.kit.ui.glass.LocalListOnRight provides (settings.listOnRight && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= com.cemail.app.ui.mail.TWO_PANE_MIN_WIDTH),
                 ) {
-                    MailApp(vm, accountVm, settings, app.settings)
+                    com.ce.kit.ui.SnackHost(androidx.compose.ui.Modifier.then(androidx.compose.ui.Modifier)) { MailApp(vm, accountVm, settings, app.settings) }
                 }
             }
         }

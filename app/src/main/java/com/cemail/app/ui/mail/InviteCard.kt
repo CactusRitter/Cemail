@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.text.format.DateUtils
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,6 +92,7 @@ private suspend fun fromText(mail: Mail, vm: MailViewModel): List<IcsEvent> {
 @Composable
 fun InviteCard(invites: List<Invite>, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val celander = remember { isInstalled(context, CELANDER) }
     Column(
         modifier
@@ -153,13 +153,13 @@ fun InviteCard(invites: List<Invite>, modifier: Modifier = Modifier) {
             if (!event.cancelled) {
                 SoftButton(
                     stringResource(R.string.invite_add),
-                    { start(context, insertIntent(invite), R.string.invite_no_app) },
+                    { start(context, snack, insertIntent(invite), R.string.invite_no_app) },
                     icon = Icons.Filled.DateRange,
                 )
             } else if (celander) {
                 SoftButton(
                     stringResource(R.string.invite_open_celander),
-                    { start(context, insertIntent(invite).setPackage(CELANDER), R.string.invite_celander_failed) },
+                    { start(context, snack, insertIntent(invite).setPackage(CELANDER), R.string.invite_celander_failed) },
                     icon = Icons.Filled.DateRange,
                 )
             }
@@ -200,13 +200,13 @@ private fun insertIntent(invite: Invite): Intent {
     return intent
 }
 
-private fun start(context: Context, intent: Intent, failure: Int) {
+private fun start(context: Context, snack: com.ce.kit.ui.SnackController, intent: Intent, failure: Int) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, failure, Toast.LENGTH_LONG).show()
+        snack.show(context, failure)
     } catch (_: SecurityException) {
-        Toast.makeText(context, failure, Toast.LENGTH_LONG).show()
+        snack.show(context, failure)
     }
 }
 

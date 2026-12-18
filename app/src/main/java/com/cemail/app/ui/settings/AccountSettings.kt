@@ -7,7 +7,6 @@ import com.ce.kit.ui.settings.ChoiceChip
 import com.ce.kit.ui.settings.SettingsCard
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -227,6 +226,7 @@ internal fun AccountDetailPage(
     onRemove: () -> Unit,
 ) {
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val app = context.applicationContext as CemailApplication
     var removing by remember { mutableStateOf(false) }
 
@@ -385,13 +385,14 @@ private fun FolderSyncRow(
 @Composable
 private fun AccountLookCard(account: AccountEntity, look: AccountLook, repo: SettingsRepository) {
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     val app = context.applicationContext as CemailApplication
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             if (!app.photos.setFromUri(account.id, uri)) {
-                Toast.makeText(context, R.string.account_photo_failed, Toast.LENGTH_LONG).show()
+                snack.show(context, R.string.account_photo_failed)
             }
         }
     }
@@ -413,7 +414,7 @@ private fun AccountLookCard(account: AccountEntity, look: AccountLook, repo: Set
                 ChoiceChip(stringResource(R.string.account_photo_provider, providerName(account)), false) {
                     scope.launch {
                         if (!app.photos.useProvider(account.id, account.photoProvider())) {
-                            Toast.makeText(context, R.string.account_photo_none, Toast.LENGTH_LONG).show()
+                            snack.show(context, R.string.account_photo_none)
                         }
                     }
                 }
@@ -499,6 +500,7 @@ private fun AccountLookCard(account: AccountEntity, look: AccountLook, repo: Set
 @Composable
 private fun SignatureCard(email: String, repo: SettingsRepository) {
     val context = LocalContext.current
+    val snack = com.ce.kit.ui.LocalSnack.current
     var version by remember { mutableIntStateOf(0) }
     var text by remember(email, version) { mutableStateOf(repo.signature(email)) }
     val html = remember(email, version) { repo.signatureHtml(email) }
@@ -506,7 +508,7 @@ private fun SignatureCard(email: String, repo: SettingsRepository) {
         if (uri == null) return@rememberLauncherForActivityResult
         val read = readSignatureFile(context, uri)
         if (read == null) {
-            Toast.makeText(context, R.string.settings_signature_import_failed, Toast.LENGTH_LONG).show()
+            snack.show(context, R.string.settings_signature_import_failed)
         } else {
             repo.setSignatureHtml(email, read)
             version++
@@ -526,7 +528,7 @@ private fun SignatureCard(email: String, repo: SettingsRepository) {
             source != null -> {
                 val clean = SignatureHtml.extract(ParsedEml(null, source, null, emptyMap()))
                 if (clean == null) {
-                    Toast.makeText(context, R.string.settings_signature_import_failed, Toast.LENGTH_LONG).show()
+                    snack.show(context, R.string.settings_signature_import_failed)
                 } else {
                     repo.setSignatureHtml(email, clean)
                     version++
@@ -537,7 +539,7 @@ private fun SignatureCard(email: String, repo: SettingsRepository) {
                 repo.setSignature(email, plain)
                 version++
             }
-            else -> Toast.makeText(context, R.string.settings_signature_paste_empty, Toast.LENGTH_SHORT).show()
+            else -> snack.show(context, R.string.settings_signature_paste_empty)
         }
     }
     SettingsCard {
