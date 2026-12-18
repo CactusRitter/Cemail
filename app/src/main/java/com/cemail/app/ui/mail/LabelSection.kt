@@ -80,42 +80,27 @@ private fun LabelRow(
     val expanded = node.fullName in state.expanded
     val selected = node.id != null && node.id == state.labelId
     val unread = node.id?.let { state.unreadByLabel[it] } ?: 0
-    // The same row as the folders above (MailApp's DrawerContent): same padding, icon colour, press and count. Only a
-    // label with sub-labels adds its small arrow at the end.
-    Row(
-        Modifier
-            .popIn(revealed, delayMillis = delayMillis, initialScale = 0.8f)
-            .padding(start = (depth * 16).dp)
-            .pressScale(0.96f)
-            .fillMaxWidth()
-            .glass(RoundedCornerShape(50), if (selected) GlassKind.Pinned else GlassKind.Card)
-            .clickable(role = Role.Button) { if (node.id != null) onPick(node.id) else onToggle(node.fullName) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(
-            CemailIcons.Folder, null,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            node.name,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (unread > 0) Text(unread.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        if (node.children.isNotEmpty()) {
-            Icon(
-                if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                stringResource(if (expanded) R.string.label_collapse else R.string.label_expand),
-                Modifier.clip(CircleShape).clickable(role = Role.Button) { onToggle(node.fullName) },
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    // The same row as the folders (the kit's DrawerRow). Only a label with sub-labels adds its small arrow at the end.
+    com.ce.kit.ui.DrawerRow(
+        icon = CemailIcons.Folder,
+        text = node.name,
+        selected = selected,
+        onClick = { if (node.id != null) onPick(node.id) else onToggle(node.fullName) },
+        modifier = Modifier.padding(start = (depth * 16).dp),
+        count = unread,
+        revealed = revealed,
+        delayMillis = delayMillis,
+        trailing = if (node.children.isNotEmpty()) {
+            {
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    stringResource(if (expanded) R.string.label_collapse else R.string.label_expand),
+                    Modifier.clip(CircleShape).clickable(role = Role.Button) { onToggle(node.fullName) },
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else null,
+    )
     // Sub-labels: the room opens and closes smoothly (as Cc and Bcc do in Compose), the rows pop in on opening and fade
     // out on closing.
     // While it opens or closes, the block is drawn cut to its own size, which took away the solid shadow (Brutalist) of

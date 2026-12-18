@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -347,15 +348,10 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             // The menu opens only with its ☰ button, never with a swipe (César, 2026-12-18, the same in every Ce app); a swipe still closes it.
             gesturesEnabled = drawer.isOpen && state.draft == null && state.open == null,
             drawerContent = {
-                // The sheet itself is transparent and full height: a tap on it (outside the glass menu) closes the drawer.
-                ModalDrawerSheet(
-                    modifier = Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { scope.launch { drawer.close() } },
-                    drawerContainerColor = Color.Transparent,
-                    windowInsets = WindowInsets(0),
-                ) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction, com.ce.kit.ui.glass.LocalHazeState provides listHaze) {
+                com.ce.kit.ui.GlassDrawerSheet(onDismiss = { scope.launch { drawer.close() } }) {
                     // The menu is outside ListScreen: without the list's haze state its glass neither blurs nor gets the
                     // blurred fill, and the list shows through it. As floating glass (no source of its own) it blurs every layer.
-                    CompositionLocalProvider(LocalLayoutDirection provides direction, com.ce.kit.ui.glass.LocalHazeState provides listHaze) {
                     DrawerContent(state, acc, unified = unifiedView, revealed = drawer.targetValue == DrawerValue.Open, onOpenSettings = {
                         settingsRoute = SettingsRoute.MAIN
                         showSettings = true
@@ -452,7 +448,7 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
 }
 
 @Composable
-private fun DrawerContent(
+private fun ColumnScope.DrawerContent(
     state: MailUiState,
     acc: AccountUiState,
     unified: Boolean,
@@ -465,72 +461,32 @@ private fun DrawerContent(
     onPick: (MailBox) -> Unit,
 ) {
     val accounts = acc.accounts
-    Column(
-        Modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(12.dp)
-            .fillMaxWidth(0.82f)
-            // Swallows taps on the menu so only the area around it closes the drawer.
-            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
-            .glass(RoundedCornerShape(28.dp), GlassKind.Card, elevation = 12.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp, horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        // Settings is a small button in the top corner of the menu: always reachable, without taking a row.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(
-                Modifier
-                    .pressScale(0.85f)
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.settings_title), onClick = onOpenSettings),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.Settings, stringResource(R.string.settings_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        AccountSwitcher(acc, onSelectAccount, revealed)
-        HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        if (accounts.isEmpty()) {
-            Text(
-                stringResource(R.string.demo_banner),
-                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // All accounts together: only what makes sense across accounts. Drafts, sent, snoozed, archive, trash
-        // and labels belong to each account, so they appear once an account is chosen.
-        val boxes = if (unified) MailBox.entries.filter { it == MailBox.INBOX || it == MailBox.STARRED } else MailBox.entries
-        boxes.forEachIndexed { index, box ->
-            val selected = box == state.box && state.labelId == null
-            val unread = state.unreadByBox[box] ?: 0
-            Row(
-                Modifier
-                    .popIn(revealed, delayMillis = (accounts.size + 1 + index) * 22, initialScale = 0.8f)
-                    .pressScale(0.96f)
-                    .fillMaxWidth()
-                    .glass(RoundedCornerShape(50), if (selected) GlassKind.Pinned else GlassKind.Card)
-                    .clickable(role = Role.Button) { onPick(box) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(box.icon(), null, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                Text(
-                    stringResource(box.labelRes()),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                )
-                if (unread > 0 && box != MailBox.STARRED) {
-                    Text(unread.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
-        if (!unified) LabelSection(state, onPickLabel, onToggleLabel, revealed, delayStart = (accounts.size + 1 + boxes.size) * 22)
+    com.ce.kit.ui.DrawerSettingsButton(stringResource(R.string.settings_title), onOpenSettings)
+    AccountSwitcher(acc, onSelectAccount, revealed)
+    HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    if (accounts.isEmpty()) {
+        Text(
+            stringResource(R.string.demo_banner),
+            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
+    // All accounts together: only what makes sense across accounts. Drafts, sent, snoozed, archive, trash
+    // and labels belong to each account, so they appear once an account is chosen.
+    val boxes = if (unified) MailBox.entries.filter { it == MailBox.INBOX || it == MailBox.STARRED } else MailBox.entries
+    boxes.forEachIndexed { index, box ->
+        com.ce.kit.ui.DrawerRow(
+            icon = box.icon(),
+            text = stringResource(box.labelRes()),
+            selected = box == state.box && state.labelId == null,
+            onClick = { onPick(box) },
+            count = if (box != MailBox.STARRED) state.unreadByBox[box] else null,
+            revealed = revealed,
+            delayMillis = (accounts.size + 1 + index) * 22,
+        )
+    }
+    if (!unified) LabelSection(state, onPickLabel, onToggleLabel, revealed, delayStart = (accounts.size + 1 + boxes.size) * 22)
 }
 
 /** The kit's glass snackbar: tells what just happened and offers Undo while it can still be undone. */
