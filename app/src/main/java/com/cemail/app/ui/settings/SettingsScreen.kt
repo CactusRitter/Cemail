@@ -182,67 +182,31 @@ fun SettingsScreen(
         else -> stringResource(R.string.settings_title)
     }
 
-    Box(Modifier.fillMaxSize()) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        GlassPill(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) {
-            PillIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), goBack)
-            Text(
-                title,
-                Modifier.weight(1f).padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Going deeper grows the new screen in from a little smaller; going back does the opposite (like the app's screens).
-        AnimatedContent(
-            targetState = route,
-            modifier = Modifier.weight(1f),
-            transitionSpec = {
-                if (SettingsRoute.depth(targetState) >= SettingsRoute.depth(initialState)) {
-                    (fadeIn(glassSpring()) + scaleIn(softBounceSpring(), initialScale = 0.94f)) togetherWith
-                        (fadeOut(tween(120)) + scaleOut(glassSpring(), targetScale = 1.03f))
-                } else {
-                    (fadeIn(glassSpring()) + scaleIn(softBounceSpring(), initialScale = 1.04f)) togetherWith
-                        (fadeOut(tween(120)) + scaleOut(glassSpring(), targetScale = 0.94f))
-                }.using(SizeTransform(clip = false))
-            },
-            label = "settingsPage",
-        ) { target ->
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    // The side padding goes inside the scroll area: the cards' shadows spill into it instead of being cut at the edge.
-                    .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val targetAccount = SettingsRoute.accountId(target)?.let { id -> accounts.firstOrNull { it.id == id } }
-                when {
-                    target == SettingsRoute.MAIN -> MainPage(settings, accounts.size, onRoute)
-                    target == SettingsRoute.ACCOUNTS -> AccountsPage(accounts, settings, repo, onRoute)
-                    target == SettingsRoute.ADD -> AddAccountPage(onAddGoogle, onAddMicrosoft, onAddYahoo, onAddImap)
-                    targetAccount != null -> AccountDetailPage(targetAccount, accounts, settings, repo) {
-                        onRoute(SettingsRoute.ACCOUNTS)
-                        onRemoveAccount(targetAccount.id)
-                    }
-                    target == SettingsRoute.MESSAGES -> MessagesPage(settings, repo)
-                    target == SettingsRoute.GESTURES -> GesturesPage(settings, repo)
-                    target == SettingsRoute.NOTIFICATIONS -> NotificationsPage(settings, repo)
-                    target == SettingsRoute.APPEARANCE -> AppearancePage(settings, repo)
-                    target == SettingsRoute.DIAGNOSTICS -> com.ce.kit.ui.update.DiagnosticsPage()
-                    target == SettingsRoute.BACKUP -> BackupPage(backupFiles, backupMessage, onAddRestored)
-                    target == SettingsRoute.UPDATES -> com.ce.kit.ui.update.UpdatesPage(settings.checkUpdates, repo::setCheckUpdates, rememberChangelog())
-                    else -> Unit // an account that was just removed: the screen is on its way out
-                }
+    // The frame (pill, page transition, scroll, dock on wide screens) is the kit's, the same in every Ce app.
+    com.ce.kit.ui.settings.SettingsShell(
+        route = route, title = title, depth = SettingsRoute::depth, onBack = goBack,
+        dock = settings.settingsDock, onDock = repo::setSettingsDock,
+        background = false, // the glass background is drawn once, behind every screen
+        overlay = { backupFiles.dialog() },
+    ) { target ->
+        val targetAccount = SettingsRoute.accountId(target)?.let { id -> accounts.firstOrNull { it.id == id } }
+        when {
+            target == SettingsRoute.MAIN -> MainPage(settings, accounts.size, onRoute)
+            target == SettingsRoute.ACCOUNTS -> AccountsPage(accounts, settings, repo, onRoute)
+            target == SettingsRoute.ADD -> AddAccountPage(onAddGoogle, onAddMicrosoft, onAddYahoo, onAddImap)
+            targetAccount != null -> AccountDetailPage(targetAccount, accounts, settings, repo) {
+                onRoute(SettingsRoute.ACCOUNTS)
+                onRemoveAccount(targetAccount.id)
             }
+            target == SettingsRoute.MESSAGES -> MessagesPage(settings, repo)
+            target == SettingsRoute.GESTURES -> GesturesPage(settings, repo)
+            target == SettingsRoute.NOTIFICATIONS -> NotificationsPage(settings, repo)
+            target == SettingsRoute.APPEARANCE -> AppearancePage(settings, repo)
+            target == SettingsRoute.DIAGNOSTICS -> com.ce.kit.ui.update.DiagnosticsPage()
+            target == SettingsRoute.BACKUP -> BackupPage(backupFiles, backupMessage, onAddRestored)
+            target == SettingsRoute.UPDATES -> com.ce.kit.ui.update.UpdatesPage(settings.checkUpdates, repo::setCheckUpdates, com.ce.kit.ui.settings.rememberRawText(R.raw.changelog))
+            else -> Unit // an account that was just removed: the screen is on its way out
         }
-    }
-    backupFiles.dialog()
     }
 }
 
@@ -465,15 +429,11 @@ private fun AppearancePage(settings: AppSettings, repo: SettingsRepository) {
         settings,
         actions,
         extra = {
-            // Which side the list goes on: only where there are two panes (tablets, open foldables), not on phones.
-            if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= com.cemail.app.ui.mail.TWO_PANE_MIN_WIDTH) SettingsCard {
-                Text(stringResource(R.string.list_side_title), style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(R.string.list_side_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip(stringResource(R.string.list_side_left), !settings.listOnRight) { repo.setListOnRight(false) }
-                    ChoiceChip(stringResource(R.string.list_side_right), settings.listOnRight) { repo.setListOnRight(true) }
-                }
-            }
+            // Which side the list goes on: the kit shows it only where there are two panes (tablets), not on phones.
+            com.ce.kit.ui.settings.SideChoiceCard(
+                stringResource(R.string.list_side_title), stringResource(R.string.list_side_body),
+                settings.listOnRight, repo::setListOnRight,
+            )
         },
         styleExtra = {
             Text(stringResource(R.string.cards_title), style = MaterialTheme.typography.titleSmall)
@@ -507,11 +467,4 @@ private fun BackupPage(files: BackupLaunchers, message: Int?, onAddRestored: (Ba
         message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
     }
     AccountsToAdd(toAdd, onAddRestored, backup::forgetAccountsToAdd)
-}
-
-/** The bundled release notes (res/raw/changelog), read once. */
-@Composable
-private fun rememberChangelog(): String {
-    val context = LocalContext.current
-    return remember { context.resources.openRawResource(R.raw.changelog).bufferedReader().use { it.readText() } }
 }

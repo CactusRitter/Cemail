@@ -323,10 +323,6 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
     }
 
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    BackHandler(enabled = showSettings && !drawer.isOpen) {
-        // Back walks up Settings (account → accounts → main) and closes it from the main screen.
-        SettingsRoute.parent(settingsRoute)?.let { settingsRoute = it } ?: run { showSettings = false }
-    }
     BackHandler(enabled = state.draft != null) { vm.closeCompose(me) }
     BackHandler(enabled = state.draft == null && state.open != null) { vm.closeMail() }
     BackHandler(enabled = state.draft == null && state.open == null && state.selection.isNotEmpty()) { vm.clearSelection() }

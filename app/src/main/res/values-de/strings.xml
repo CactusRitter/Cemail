@@ -28,8 +28,6 @@
     <string name="sign_in_restore">Sicherung wiederherstellen</string>
     <string name="list_side_title">Nachrichtenliste</string>
     <string name="list_side_body">Auf Tablets die Seite, auf der die Liste steht. Ist die Liste rechts, wandern die schwebenden Schaltflächen nach links.</string>
-    <string name="list_side_left">Links</string>
-    <string name="list_side_right">Rechts</string>
 
     <!-- Folders -->
     <string name="box_inbox">Posteingang</string>

@@ -28,8 +28,6 @@
     <string name="sign_in_restore">Restaurar una copia</string>
     <string name="list_side_title">Lista de mensajes</string>
     <string name="list_side_body">En tabletas, el lado donde va la lista. Con la lista a la derecha, los botones flotantes pasan a la izquierda.</string>
-    <string name="list_side_left">Izquierda</string>
-    <string name="list_side_right">Derecha</string>
 
     <!-- Carpetas -->
     <string name="box_inbox">Recibidos</string>
