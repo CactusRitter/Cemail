@@ -578,50 +578,19 @@ private const val POLL_MILLIS = 60_000L
 private enum class Screen(val depth: Int) { LIST(0), READ(1), SETTINGS(1), COMPOSE(2) }
 
 /** From this window width (dp) the list and the open message are shown side by side: tablets, open foldables. */
-internal const val TWO_PANE_MIN_WIDTH = 840
+internal val TWO_PANE_MIN_WIDTH = com.ce.kit.ui.WindowTokens.expandedWidth.value.toInt()
 
 
-/**
- * The list on the start side (or the end side, as chosen in Settings) and the open message beside it (wide windows). The list takes about a third of the
- * width (between 360 and 480 dp); with no message open, the reading side says where to tap.
- */
+/** The list and the open message side by side (wide windows). The card-to-message unfolding of phones does not apply there. */
 @Composable
 private fun TwoPane(list: @Composable () -> Unit, open: Mail?, reading: @Composable (Mail) -> Unit) {
-    // The card-to-message unfolding of phones does not apply here: the message has its own side.
     LaunchedEffect(open?.id) { ReadTransition.consume() }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val listWidth = (maxWidth * 0.36f).coerceIn(360.dp, 480.dp)
-        // "Message list: right" (Settings): mirrored, the list on the end side.
-        val listOnRight = com.ce.kit.ui.glass.LocalListOnRight.current
-        Row(Modifier.fillMaxSize()) {
-            if (!listOnRight) Box(Modifier.width(listWidth).fillMaxHeight()) { list() }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                AnimatedContent(
-                    targetState = open,
-                    contentKey = { it?.id },
-                    transitionSpec = {
-                        (fadeIn(glassSpring()) + scaleIn(softBounceSpring(), initialScale = 0.96f)) togetherWith fadeOut(glassSpring())
-                    },
-                    label = "readingPane",
-                ) { mail ->
-                    if (mail != null) {
-                        reading(mail)
-                    } else {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(CemailIcons.Mail, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    stringResource(R.string.pane_empty),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = com.ce.kit.ui.glass.onBackdrop(MaterialTheme.colorScheme.onSurfaceVariant),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            if (listOnRight) Box(Modifier.width(listWidth).fillMaxHeight()) { list() }
-        }
-    }
+    com.ce.kit.ui.TwoPane(
+        list = list,
+        openKey = open,
+        emptyIcon = CemailIcons.Mail,
+        emptyText = stringResource(R.string.pane_empty),
+        contentKey = { it?.id },
+        pane = reading,
+    )
 }
-
