@@ -39,25 +39,7 @@ import com.ce.kit.ui.glass.glass
 import com.ce.kit.ui.glass.popIn
 import com.ce.kit.ui.glass.pressScale
 
-@Composable
-internal fun SectionTitle(text: Int) {
-    Text(
-        stringResource(text),
-        Modifier.padding(start = 8.dp, top = 8.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
 
-@Composable
-internal fun TextAction(label: Int, color: Color, onClick: () -> Unit) {
-    Text(
-        stringResource(label),
-        Modifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = color,
-    )
-}
 
 
 
@@ -70,3 +52,7 @@ internal fun syncIntervalLabel(minutes: Int): String = when {
 }
 
 
+
+@Composable
+internal fun TextAction(label: Int, color: Color, onClick: () -> Unit) =
+    com.ce.kit.ui.TextAction(stringResource(label), onClick, color = color)

@@ -1,5 +1,6 @@
 package com.cemail.app.ui.settings
 
+import com.ce.kit.ui.SectionTitle
 import com.ce.kit.ui.settings.BigRow
 import com.ce.kit.ui.settings.IconBubble
 import com.ce.kit.ui.settings.SwitchRow
