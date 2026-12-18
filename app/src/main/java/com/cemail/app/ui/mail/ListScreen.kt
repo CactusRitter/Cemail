@@ -353,17 +353,12 @@ fun ListScreen(
                 // letters in the middle, and a pill with the actions on the right.
                 // The title sits in the middle of the whole screen (not in the room left between two ends of different
                 // widths) and gets the room that is left once the wider end has been taken from both sides.
-                else -> CenteredHeader(
+                else -> com.ce.kit.ui.CeHeader(
                     start = { GlassIconButton(Icons.Filled.Menu, stringResource(R.string.menu_open), onOpenDrawer, hazeState = haze) },
                     title = {
-                        Text(
+                        com.ce.kit.ui.CeHeaderTitle(
                             state.labelId?.let { id -> state.labels.firstOrNull { it.id == id }?.name?.substringAfterLast("/") }
                                 ?: stringResource(state.box.labelRes()),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = com.ce.kit.ui.glass.onBackdrop(MaterialTheme.colorScheme.onSurface),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     // Refreshing is done by pulling the list down, so there is no button for it: search is a round button
@@ -645,32 +640,5 @@ private fun EmptyFolderButton(box: MailBox, onClick: () -> Unit) {
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.error,
         )
-    }
-}
-
-/** A header with the title exactly in the middle of the screen, a button at each end, and no overlap between them. */
-@Composable
-private fun CenteredHeader(start: @Composable () -> Unit, title: @Composable () -> Unit, end: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(
-        content = {
-            Box { start() }
-            Box { title() }
-            Box { end() }
-        },
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val startPlaced = measurables[0].measure(loose)
-        val endPlaced = measurables[2].measure(loose)
-        val gap = 8.dp.roundToPx()
-        val side = maxOf(startPlaced.width, endPlaced.width)
-        val titlePlaced = measurables[1].measure(
-            loose.copy(maxWidth = (constraints.maxWidth - 2 * (side + gap)).coerceAtLeast(0)),
-        )
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            startPlaced.placeRelative(0, (constraints.maxHeight - startPlaced.height) / 2)
-            endPlaced.placeRelative(constraints.maxWidth - endPlaced.width, (constraints.maxHeight - endPlaced.height) / 2)
-            titlePlaced.placeRelative((constraints.maxWidth - titlePlaced.width) / 2, (constraints.maxHeight - titlePlaced.height) / 2)
-        }
     }
 }
