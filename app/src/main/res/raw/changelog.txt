@@ -1,3 +1,7 @@
+## 3.0.0
+- Cemail now shares its base with Cenotes, Celander and Cehome (CeKit): the settings group titles, the file pickers and the restore question are the common code. How backups work in Cemail does not change (no checkboxes).
+- Backup: the messages and the restore question now survive rotating the screen.
+
 ## 2.10.8
 - Under the hood: the movable Settings column and the tablet centring now come from CeKit, the same code in all Ce apps.
 - The menu (☰) no longer opens by swiping from the edge: only with its button, the same in all Ce apps. Swiping still closes it.

@@ -1,3 +1,7 @@
+## 3.0.0
+- Cemail teilt jetzt seine Basis mit Cenotes, Celander und Cehome (CeKit): die Gruppentitel in den Einstellungen, die Dateiauswahl und die Rückfrage beim Wiederherstellen sind der gemeinsame Code. Die Datensicherung in Cemail funktioniert wie bisher (ohne Kästchen).
+- Datensicherung: Die Meldungen und die Rückfrage beim Wiederherstellen bleiben beim Drehen des Bildschirms erhalten.
+
 ## 2.10.8
 - Intern: Die verschiebbare Einstellungsspalte und die Tablet-Zentrierung kommen jetzt aus CeKit, derselbe Code in allen Ce-Apps.
 - Das Menü (☰) öffnet sich nicht mehr durch Wischen vom Rand, nur noch mit seiner Taste, gleich in allen Ce-Apps. Wischen schließt es weiterhin.

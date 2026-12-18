@@ -1,3 +1,7 @@
+## 3.0.0
+- Cemail comparte ahora su base con Cenotes, Celander y Cehome (CeKit): los títulos de grupo de Ajustes, los selectores de archivo y la pregunta de restaurar son el código común. La copia de seguridad de Cemail funciona igual que antes (sin casillas).
+- Copia de seguridad: los mensajes y la pregunta de restaurar ya sobreviven al girar la pantalla.
+
 ## 2.10.8
 - Por dentro: la columna movible de Ajustes y el centrado de tableta vienen ahora de CeKit, el mismo código en todas las apps Ce.
 - El menú (☰) ya no se abre deslizando desde el borde: solo con su botón, igual en todas las apps Ce. Deslizar sí lo cierra.
