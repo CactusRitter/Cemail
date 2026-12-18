@@ -1,3 +1,6 @@
+## 2.10.7
+- Neues Symbol: das Zeichen in der Mitte und ein Korallenpunkt oben rechts, gleich in allen Ce-Apps.
+
 ## 2.10.6
 - Angehängte Fotos, die nicht angezeigt wurden (z. B. aus der Gmail-App gesendete), erscheinen jetzt in der Anhangsliste.
 - Entwürfe: Die formatierte Signatur wird nicht mehr im Entwurf gespeichert; beim erneuten Öffnen erscheint die aktuelle Signatur des Kontos. Anhänge wieder geöffneter Entwürfe werden erneut geladen, statt verloren zu gehen.

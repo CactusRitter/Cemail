@@ -1,3 +1,6 @@
+## 2.10.7
+- New icon: the symbol is centred, with a coral dot at the top right, the same in all Ce apps.
+
 ## 2.10.6
 - Attached photos that were hidden (for example photos sent from the Gmail app) now appear in the attachment list.
 - Drafts: the formatted signature is no longer stored inside the draft; reopening it brings back the account's current signature. Attachments of reopened drafts are downloaded again instead of being lost.
