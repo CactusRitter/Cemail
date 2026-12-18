@@ -345,7 +345,8 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
         CompositionLocalProvider(LocalLayoutDirection provides drawerDirection) {
         ModalNavigationDrawer(
             drawerState = drawer,
-            gesturesEnabled = state.draft == null && state.open == null,
+            // The menu opens only with its ☰ button, never with a swipe (César, 2026-12-18, the same in every Ce app); a swipe still closes it.
+            gesturesEnabled = drawer.isOpen && state.draft == null && state.open == null,
             drawerContent = {
                 // The sheet itself is transparent and full height: a tap on it (outside the glass menu) closes the drawer.
                 ModalDrawerSheet(
