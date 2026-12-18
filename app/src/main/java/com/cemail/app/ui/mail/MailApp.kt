@@ -346,7 +346,8 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
         ModalNavigationDrawer(
             drawerState = drawer,
             // The menu opens only with its ☰ button, never with a swipe (César, 2026-12-18, the same in every Ce app); a swipe still closes it.
-            gesturesEnabled = drawer.isOpen && state.draft == null && state.open == null,
+            // Only while open (a swipe or a tap on the scrim closes it), also with a message or a draft open: the scrim covers the WebView then.
+            gesturesEnabled = drawer.isOpen,
             drawerContent = {
                 CompositionLocalProvider(LocalLayoutDirection provides direction, com.ce.kit.ui.glass.LocalHazeState provides listHaze) {
                 com.ce.kit.ui.GlassDrawerSheet(onDismiss = { scope.launch { drawer.close() } }) {

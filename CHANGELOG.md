@@ -6,6 +6,7 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 ## Sin publicar
 - Por dentro: la columna movible de Ajustes y el centrado de tableta vienen ahora de CeKit, el mismo código en todas las apps Ce.
 - El menú (☰) ya no se abre deslizando desde el borde: solo con su botón, igual en todas las apps Ce. Deslizar sí lo cierra.
+- Con un mensaje o un borrador abierto, un toque fuera del menú (☰) ya lo cierra, como en las demás apps Ce.
 
 ## 2.10.7 — 2026-12-18
 - Icono nuevo: símbolo centrado y punto coral arriba a la derecha, igual en todas las apps Ce.
