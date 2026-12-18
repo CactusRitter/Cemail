@@ -532,44 +532,21 @@ private fun DrawerContent(
     }
 }
 
-/** Spark-style bar: tells what just happened and offers Undo for 5 seconds. */
+/** The kit's glass snackbar: tells what just happened and offers Undo while it can still be undone. */
 @Composable
 private fun UndoBar(undo: UndoEvent?, vm: MailViewModel, modifier: Modifier) {
-    LaunchedEffect(undo?.id) {
-        val id = undo?.id ?: return@LaunchedEffect
-        delay(undo.durationMillis)
-        vm.dismissUndo(id)
+    val canUndo = undo != null && (undo.previous.isNotEmpty() || undo.cancelSend != null)
+    val snack = undo?.let {
+        com.ce.kit.ui.GlassSnack(it.id, stringResource(it.message), if (canUndo) stringResource(R.string.action_undo) else null, it.durationMillis)
     }
-    // The last event stays while the bar slides out, so it does not go blank on its way down.
-    var shown by remember { mutableStateOf(undo) }
-    if (undo != null) shown = undo
-    AnimatedVisibility(
-        visible = undo != null,
-        modifier = modifier,
-        enter = slideInVertically(bounceSpring()) { it } + fadeIn(glassSpring()) +
-            scaleIn(bounceSpring(), initialScale = 0.8f, transformOrigin = TransformOrigin(0.5f, 1f)),
-        exit = slideOutVertically(glassSpring()) { it / 2 } + fadeOut(glassSpring()) + scaleOut(glassSpring(), targetScale = 0.9f),
-    ) {
-        shown?.let { UndoRow(it, vm) }
-    }
-}
-
-@Composable
-private fun UndoRow(undo: UndoEvent, vm: MailViewModel) {
-    Row(
-        Modifier
+    com.ce.kit.ui.GlassSnackbarHost(
+        message = snack,
+        onAction = { vm.undo() },
+        onTimeout = { vm.dismissUndo(it.id) },
+        modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
-            .glass(RoundedCornerShape(50), GlassKind.Menu, elevation = 12.dp)
-            .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(undo.message), style = MaterialTheme.typography.bodyMedium)
-        if (undo.previous.isNotEmpty() || undo.cancelSend != null) {
-            SoftButton(stringResource(R.string.action_undo), vm::undo)
-        }
-    }
+            .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+    )
 }
 
 @Composable
