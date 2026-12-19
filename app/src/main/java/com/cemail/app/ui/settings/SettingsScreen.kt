@@ -1,5 +1,6 @@
 package com.cemail.app.ui.settings
 
+import com.ce.kit.ui.settings.orderedSettingsRows
 import com.ce.kit.ui.settings.BigRow
 import com.ce.kit.ui.settings.IconBubble
 import com.ce.kit.ui.settings.SwitchRow
@@ -218,15 +219,17 @@ private fun MainPage(settings: AppSettings, accountCount: Int, onRoute: (String)
         stringResource(swipeChoiceLabel(settings.swipe.right)),
         stringResource(swipeChoiceLabel(settings.swipe.left)),
     )
-    val rows: List<Triple<String, String, Pair<String, ImageVector>>> = listOf(
-        Triple(stringResource(R.string.settings_section_accounts), pluralStringResource(R.plurals.accounts_count, accountCount, accountCount), SettingsRoute.ACCOUNTS to Icons.Filled.Person),
-        Triple(stringResource(R.string.settings_section_appearance), stringResource(R.string.settings_row_appearance_body), SettingsRoute.APPEARANCE to CemailIcons.Palette),
-        Triple(stringResource(R.string.settings_section_messages), stringResource(R.string.settings_row_messages_body), SettingsRoute.MESSAGES to Icons.Filled.Email),
-        Triple(stringResource(R.string.settings_gestures_title), summary, SettingsRoute.GESTURES to Icons.AutoMirrored.Filled.ArrowForward),
-        Triple(stringResource(R.string.settings_notifications_page), stringResource(R.string.settings_row_notifications_body), SettingsRoute.NOTIFICATIONS to Icons.Filled.Notifications),
-        Triple(stringResource(R.string.settings_section_backup), stringResource(R.string.settings_row_backup_body), SettingsRoute.BACKUP to CemailIcons.Archive),
-        Triple(stringResource(R.string.settings_section_updates), stringResource(R.string.settings_version, com.cemail.app.BuildConfig.VERSION_NAME), SettingsRoute.UPDATES to CemailIcons.Download),
-        Triple(stringResource(R.string.settings_section_diagnostics), stringResource(R.string.settings_row_diagnostics_body), SettingsRoute.DIAGNOSTICS to Icons.Filled.Info),
+    val rows: List<Triple<String, String, Pair<String, ImageVector>>> = orderedSettingsRows(
+        appearance = Triple(stringResource(R.string.settings_section_appearance), stringResource(R.string.settings_row_appearance_body), SettingsRoute.APPEARANCE to CemailIcons.Palette),
+        backup = Triple(stringResource(R.string.settings_section_backup), stringResource(R.string.settings_row_backup_body), SettingsRoute.BACKUP to CemailIcons.Archive),
+        own = listOf(
+            Triple(stringResource(R.string.settings_section_accounts), pluralStringResource(R.plurals.accounts_count, accountCount, accountCount), SettingsRoute.ACCOUNTS to Icons.Filled.Person),
+            Triple(stringResource(R.string.settings_section_messages), stringResource(R.string.settings_row_messages_body), SettingsRoute.MESSAGES to Icons.Filled.Email),
+            Triple(stringResource(R.string.settings_gestures_title), summary, SettingsRoute.GESTURES to Icons.AutoMirrored.Filled.ArrowForward),
+            Triple(stringResource(R.string.settings_notifications_page), stringResource(R.string.settings_row_notifications_body), SettingsRoute.NOTIFICATIONS to Icons.Filled.Notifications),
+        ),
+        updates = Triple(stringResource(R.string.settings_section_updates), stringResource(R.string.settings_version, com.cemail.app.BuildConfig.VERSION_NAME), SettingsRoute.UPDATES to CemailIcons.Download),
+        diagnostics = Triple(stringResource(R.string.settings_section_diagnostics), stringResource(R.string.settings_row_diagnostics_body), SettingsRoute.DIAGNOSTICS to Icons.Filled.Info),
     )
     rows.forEachIndexed { index, (title, body, target) ->
         BigRow(title, body, index, onClick = { onRoute(target.first) }) {
