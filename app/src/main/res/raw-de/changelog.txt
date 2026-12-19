@@ -1,3 +1,6 @@
+## 3.1.0
+- Einstellungen: Die Hauptliste hat in jeder App dieselbe Reihenfolge (Darstellung, Datensicherung, dann Konten, Nachrichten, Wischgesten und Benachrichtigungen, zuletzt Updates und Diagnose).
+
 ## 3.0.0
 - Cemail teilt jetzt seine Basis mit Cenotes, Celander und Cehome (CeKit): die Gruppentitel in den Einstellungen, die Dateiauswahl und die Rückfrage beim Wiederherstellen sind der gemeinsame Code. Die Datensicherung in Cemail funktioniert wie bisher (ohne Kästchen).
 - Datensicherung: Die Meldungen und die Rückfrage beim Wiederherstellen bleiben beim Drehen des Bildschirms erhalten.

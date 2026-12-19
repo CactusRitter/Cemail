@@ -1,3 +1,6 @@
+## 3.1.0
+- Settings: the main list has the same order in every app (Appearance, Backup, then Accounts, Messages, Swipe gestures and Notifications, then Updates and, last, Diagnostics).
+
 ## 3.0.0
 - Cemail now shares its base with Cenotes, Celander and Cehome (CeKit): the settings group titles, the file pickers and the restore question are the common code. How backups work in Cemail does not change (no checkboxes).
 - Backup: the messages and the restore question now survive rotating the screen.

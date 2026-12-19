@@ -1,3 +1,6 @@
+## 3.1.0
+- Ajustes: la lista principal tiene el mismo orden en todas las apps (Apariencia, Copia de seguridad, luego Cuentas, Mensajes, Gestos y Notificaciones, y al final Actualizaciones y Diagnóstico).
+
 ## 3.0.0
 - Cemail comparte ahora su base con Cenotes, Celander y Cehome (CeKit): los títulos de grupo de Ajustes, los selectores de archivo y la pregunta de restaurar son el código común. La copia de seguridad de Cemail funciona igual que antes (sin casillas).
 - Copia de seguridad: los mensajes y la pregunta de restaurar ya sobreviven al girar la pantalla.
