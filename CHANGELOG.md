@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+
+## 3.1.1 — 2026-12-19
 - El aviso de actualización decía siempre «Cenotes … está disponible» (y el permiso de instalar, «apps desde Cenotes»): ahora pone el nombre de la propia app, en los tres idiomas.
 
 ## 3.1.0 — 2026-12-19
