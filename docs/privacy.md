@@ -5,7 +5,7 @@ permalink: /privacy/
 
 # Privacy Policy
 
-*Last updated: 27 November 2026* · [Español](#español)
+*Last updated: 27 November 2026* · [Español](#español) · [Deutsch](#deutsch)
 
 Cemail ("the app") is an Android email client for Gmail, developed by César Caballero ("I", "me"). This policy explains what information the app accesses, how it is used and stored, and your choices. Cemail is a small personal project distributed to a few people as an APK; it is not published on Google Play.
 
@@ -65,7 +65,7 @@ César Caballero · cesar.a.caballerot@gmail.com
 
 # Política de privacidad {#español}
 
-*Última actualización: 27 de noviembre de 2026* · [English](#privacy-policy)
+*Última actualización: 27 de noviembre de 2026* · [English](#privacy-policy) · [Deutsch](#deutsch)
 
 Cemail ("la app") es un cliente de correo para Android que funciona con Gmail, desarrollado por César Caballero ("yo"). Esta política explica a qué información accede la app, cómo se usa y se guarda, y qué puedes decidir tú. Cemail es un pequeño proyecto personal que se reparte como APK a unas pocas personas; no está publicada en Google Play.
 
@@ -119,4 +119,64 @@ La app no está dirigida a menores de 13 años y no recopilo conscientemente inf
 Si esta política cambia, la nueva versión se publicará en esta página con la fecha actualizada.
 
 ## Contacto
+César Caballero · cesar.a.caballerot@gmail.com
+
+---
+
+# Datenschutzerklärung {#deutsch}
+
+*Letzte Aktualisierung: 27. November 2026* · [English](#privacy-policy) · [Español](#español)
+
+Cemail („die App“) ist ein E-Mail-Client für Android, der mit Gmail funktioniert, entwickelt von César Caballero („ich“). Diese Erklärung beschreibt, auf welche Informationen die App zugreift, wie sie genutzt und gespeichert werden und was du selbst entscheiden kannst. Cemail ist ein kleines privates Projekt, das als APK an wenige Personen weitergegeben wird; sie ist nicht bei Google Play veröffentlicht.
+
+## Zusammenfassung
+- Cemail kommuniziert **direkt** zwischen deinem Telefon und Google. Mein einziger Server ist ein optionaler, kostenloser Weiterleitungsdienst für Sofortbenachrichtigungen (siehe unten), der deine Nachrichten nie erhält.
+- Deine E-Mails bleiben **auf deinem Gerät**. Ich sehe, speichere, verkaufe oder teile sie nie.
+- Keine Werbung und keine eigene Analyse, kein Tracking, keine Absturzberichte. (Die Bibliothek ML Kit von Google sendet eigene technische Daten, siehe unten.)
+
+## Worauf die App zugreift
+Wenn du dich mit Google anmeldest, erteilst du der App diese Berechtigungen:
+
+| Berechtigung | Wofür sie genutzt wird |
+|---|---|
+| E-Mail-Adresse und Basisprofil deines Google-Kontos (`openid`, `email`, `profile`) | Um anzuzeigen, welches Konto angemeldet ist, und Konten zu unterscheiden, mit deinem Namen und Profilbild. Das Bild wird einmal heruntergeladen und nur auf deinem Telefon gespeichert. |
+| Gmail-Zugriff (`https://www.googleapis.com/auth/gmail.modify`) | Um deine Nachrichten, Labels und Anhänge zu lesen, Nachrichten zu verfassen und zu senden sowie sie als gelesen oder markiert zu kennzeichnen, zu archivieren und in den Papierkorb zu verschieben. Die App kann Nachrichten nicht endgültig löschen. |
+
+Die App nutzt diesen Zugriff nur für die Funktionen, die du in ihr siehst, auf deine Anforderung.
+
+## Wie die Informationen gespeichert werden
+- Geöffnete Nachrichten, Labels und Anhänge werden in einer **lokalen Datenbank auf deinem Telefon** zwischengespeichert, damit die App schnell und offline funktioniert.
+- Anmelde-Tokens werden auf deinem Telefon **verschlüsselt** gespeichert, mit einem Schlüssel aus dem Android Keystore.
+- Was du in den Einstellungen für ein Konto festlegst (Bild, angezeigter Name, Absendername und Farbe), bleibt auf deinem Telefon. Ein Bild aus deiner Galerie wird verkleinert in die App kopiert; das Original wird nicht verändert.
+- Die Cloud-Sicherung der App-Daten ist deaktiviert.
+- Nichts wird an mich oder Dritte gesendet, außer dem, was der optionale Weiterleitungsdienst erhält und was ML Kit sendet (siehe unten). Die App verbindet sich nur mit den Diensten von Google (zum Beispiel `accounts.google.com`, `oauth2.googleapis.com`, `gmail.googleapis.com` sowie `openidconnect.googleapis.com` / `googleusercontent.com` für das Profilbild), mit denen von Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`), wenn du ein Microsoft-Konto hinzufügst, und nur wenn du externe Bilder in einer Nachricht anzeigen lässt, mit den Servern, auf denen diese Bilder liegen. Externe Bilder sind standardmäßig blockiert.
+
+## Sofortbenachrichtigungen (optional)
+Wenn du die „Sofortbenachrichtigungen“ eingeschaltet lässt (Einstellungen → Benachrichtigungen und Synchronisierung), melden Gmail (und Microsoft) deinem Telefon neue E-Mails, statt dass die App alle paar Minuten nachsieht. Dafür gilt:
+- Die App bittet Gmail, eine Nachricht „etwas hat sich geändert“ in einem Google-Cloud-Pub/Sub-Thema dieses Projekts zu veröffentlichen. Sie enthält nur deine Adresse und eine Verlaufsnummer, keine Inhalte.
+- Bei Microsoft-Konten bittet die App Microsoft Graph, demselben Dienst eine Änderungsmeldung zu senden, wenn E-Mail im Posteingang ankommt. Sie enthält nur die Kennung des Abonnements und der neuen Nachricht, keine Inhalte.
+- Ein kleiner Dienst, den ich auf Cloudflare Workers (kostenloser Tarif) betreibe, empfängt diese Meldung und weckt dein Telefon über Firebase Cloud Messaging (Google).
+- Der Dienst speichert, solange die Funktion eingeschaltet ist, deine **E-Mail-Adresse**, ein zufälliges Geheimnis zur Zuordnung deines Microsoft-Abonnements (nur Microsoft-Konten) und das **Firebase-Cloud-Messaging-Token** deines Telefons (eine anonyme Kennung der App auf deinem Telefon). Er erhält und speichert nie Betreffzeilen, Texte, Anhänge, Kontakte oder Google-Anmelde-Tokens.
+- Firebase Analytics wird nicht verwendet. Du kannst die Funktion jederzeit ausschalten: Die App beendet die Meldungen von Gmail und Microsoft und löscht deine Adresse und dein Token aus dem Dienst.
+
+## Termine in einer Nachricht
+Termine in einer Nachricht werden mit Googles ML Kit auf deinem Telefon erkannt; der Text verlässt das Gerät nie. Beim ersten Mal lädt ML Kit ein Sprachmodell von Google herunter und kann technische Nutzungs- und Diagnosedaten über die Bibliothek selbst an Google senden (nie deine Nachrichten).
+
+## Weitergabe
+Ich verkaufe, vermiete, teile oder übertrage deine Daten an niemanden. Google erhält die Anfragen, die die App an seine Dienste stellt, wie in der [Datenschutzerklärung von Google](https://policies.google.com/privacy) beschrieben.
+
+## Richtlinie zu Nutzerdaten der Google-API-Dienste
+Die Nutzung und Weitergabe von Informationen aus Google-APIs durch Cemail entspricht der [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), einschließlich der Anforderungen zur eingeschränkten Nutzung. Die Daten dienen nur dazu, die für dich sichtbaren Funktionen der App bereitzustellen und zu verbessern, werden nicht für Werbung verwendet und von keinem Menschen gelesen, außer du teilst sie ausdrücklich oder es ist aus Sicherheits- oder Rechtsgründen erforderlich.
+
+## Aufbewahrung und Löschung
+- Die Daten bleiben auf deinem Telefon, bis du das Konto in der App entfernst oder die App deinstallierst. Beim Entfernen eines Kontos werden dessen lokale Nachrichten und Tokens gelöscht.
+- Du kannst den Zugriff von Cemail auf dein Google-Konto jederzeit unter [myaccount.google.com/permissions](https://myaccount.google.com/permissions) widerrufen.
+
+## Kinder
+Die App richtet sich nicht an Kinder unter 13 Jahren, und ich erhebe nicht wissentlich Daten von ihnen.
+
+## Änderungen
+Ändert sich diese Erklärung, wird die neue Fassung mit aktualisiertem Datum auf dieser Seite veröffentlicht.
+
+## Kontakt
 César Caballero · cesar.a.caballerot@gmail.com
