@@ -490,6 +490,9 @@ private fun ColumnScope.DrawerContent(
     if (!unified) LabelSection(state, onPickLabel, onToggleLabel, revealed, delayStart = (accounts.size + 1 + boxes.size) * 22)
 }
 
+/** The compose button (56 dp) and a gap: what the messages at the bottom leave free. */
+internal val FloatingButtonsWidth = 68.dp
+
 /** The kit's glass snackbar: tells what just happened and offers Undo while it can still be undone. */
 @Composable
 private fun UndoBar(undo: UndoEvent?, vm: MailViewModel, modifier: Modifier) {
@@ -504,6 +507,7 @@ private fun UndoBar(undo: UndoEvent?, vm: MailViewModel, modifier: Modifier) {
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        clearCorner = FloatingButtonsWidth,
     )
 }
 

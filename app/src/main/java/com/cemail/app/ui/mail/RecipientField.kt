@@ -1,5 +1,11 @@
 package com.cemail.app.ui.mail
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.util.Patterns
 import com.ce.kit.ui.RemovableChip
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -76,6 +82,8 @@ fun RecipientField(
     trailing: @Composable () -> Unit = {},
     /** Addresses to offer for what is being typed (empty = none). */
     suggest: suspend (String) -> List<Suggestion> = { emptyList() },
+    /** The name an address is known by, shown on its pill (null = the address itself). */
+    nameOf: suspend (String) -> String? = { null },
 ) {
     // The latest value is kept here as well, so fast typing never works from a stale one.
     var current by remember { mutableStateOf(value) }
@@ -95,6 +103,11 @@ fun RecipientField(
     fun build(list: List<String>, typed: String): String =
         list.joinToString(", ") + (if (list.isNotEmpty()) ", " else "") + typed
 
+    val names = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(chips) { chips.forEach { a -> if (a !in names && isValidAddress(a)) nameOf(a)?.let { names[a] = it } } }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
     var focused by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(emptyList<Suggestion>()) }
     LaunchedEffect(typing, focused) {
@@ -106,7 +119,15 @@ fun RecipientField(
         }
     }
     Column(modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.Top) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            // The whole row is the field: the text itself is only a small part of it.
+            .clickable(remember { MutableInteractionSource() }, indication = null) { focus.requestFocus(); keyboard?.show() }
+            .padding(start = 16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
         Text(
             label,
             Modifier.padding(top = 16.dp).widthIn(min = 40.dp),
@@ -123,7 +144,7 @@ fun RecipientField(
                 val ok = isValidAddress(address)
                 if (ok) {
                     RemovableChip(
-                        address, stringResource(R.string.recipient_remove, address),
+                        names[address] ?: address, stringResource(R.string.recipient_remove, names[address] ?: address),
                         { emit(build(chips.filterIndexed { i, _ -> i != index }, typing)) },
                     )
                     return@forEachIndexed
@@ -166,7 +187,9 @@ fun RecipientField(
                     }
                 },
                 modifier = Modifier
+                    .padding(vertical = 6.dp) // level with the label and with the pills
                     .widthIn(min = 120.dp)
+                    .focusRequester(focus)
                     .onFocusChanged {
                         // Leaving the field finishes the address being typed.
                         if (focused && !it.isFocused && typing.isNotBlank()) emit(build(chips + typing.trim(), ""))
@@ -196,6 +219,7 @@ fun RecipientField(
         Column(
             Modifier.fillMaxWidth().clickable(role = Role.Button) {
                 options = emptyList()
+                if (s.name.isNotBlank()) names[s.email] = s.name
                 emit(build(chips + s.email, ""))
             }.padding(start = 56.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         ) {

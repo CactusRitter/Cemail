@@ -143,6 +143,8 @@ fun ComposeScreen(
     val senders by produceState(emptyList<com.cemail.app.data.mail.Suggestion>()) { value = vm.senders() }
     val suggest: suspend (String) -> List<com.cemail.app.data.mail.Suggestion> =
         { q -> com.cemail.app.data.mail.ContactSuggestions.search(context, q, senders) }
+    // A finished address shows as the name it is known by, also in a reply or a draft opened again.
+    val nameOf: suspend (String) -> String? = { address -> com.cemail.app.data.mail.ContactSuggestions.nameOf(context, address, vm.senders()) }
     val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences("asked", android.content.Context.MODE_PRIVATE)
@@ -325,7 +327,7 @@ fun ComposeScreen(
                     label = stringResource(R.string.compose_to),
                     value = draft.to,
                     onValueChange = { vm.editDraft { d -> d.copy(to = it) } },
-                    suggest = suggest,
+                    suggest = suggest, nameOf = nameOf,
                     trailing = {
                         Box(
                             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { showCopies = !showCopies },
@@ -349,14 +351,14 @@ fun ComposeScreen(
                             label = stringResource(R.string.compose_cc),
                             value = draft.cc,
                             onValueChange = { vm.editDraft { d -> d.copy(cc = it) } },
-                            suggest = suggest,
+                            suggest = suggest, nameOf = nameOf,
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         RecipientField(
                             label = stringResource(R.string.compose_bcc),
                             value = draft.bcc,
                             onValueChange = { vm.editDraft { d -> d.copy(bcc = it) } },
-                            suggest = suggest,
+                            suggest = suggest, nameOf = nameOf,
                         )
                     }
                 }
@@ -365,13 +367,14 @@ fun ComposeScreen(
                 androidx.compose.foundation.text.BasicTextField(
                     value = draft.subject,
                     onValueChange = { vm.editDraft { d -> d.copy(subject = it) } },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true, keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                     decorationBox = { inner ->
-                        Box {
+                        // The margin is inside the field, so a tap on it counts too.
+                        Box(Modifier.padding(16.dp)) {
                             if (draft.subject.isEmpty()) Text(stringResource(R.string.compose_subject), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             inner()
                         }

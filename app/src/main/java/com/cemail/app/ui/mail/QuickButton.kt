@@ -82,7 +82,7 @@ fun QuickButton(
                         val stops = listOf<String?>(null) + acc.accounts.map { it.id }
                         val next = stops[(stops.indexOf(acc.selectedId) + 1) % stops.size]
                         onSelectAccount(next)
-                        snack.show(String.format(showingFormat, next?.let { names[it] } ?: allName))
+                        snack.show(String.format(showingFormat, next?.let { names[it] } ?: allName), durationMillis = 2_000L)
                     }
                     QuickAction.NONE -> Unit
                 }

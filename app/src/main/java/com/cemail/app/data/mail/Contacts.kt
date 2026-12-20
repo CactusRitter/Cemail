@@ -28,6 +28,25 @@ object ContactSuggestions {
         return (fromContacts + fromSenders).distinctBy { it.email.lowercase() }.take(limit)
     }
 
+    /** The name of exactly [address]: from the contacts, or the one its owner writes with; null if nobody knows it. */
+    suspend fun nameOf(context: Context, address: String, senders: List<Suggestion>): String? {
+        val contact = if (hasPermission(context)) withContext(Dispatchers.IO) { contactName(context, address) } else null
+        return (contact ?: senders.firstOrNull { it.email.equals(address, ignoreCase = true) }?.name)
+            ?.takeIf { it.isNotBlank() && !it.equals(address, ignoreCase = true) }
+    }
+
+    private fun contactName(context: Context, address: String): String? = try {
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Email.DISPLAY_NAME_PRIMARY),
+            "${ContactsContract.CommonDataKinds.Email.ADDRESS} = ? COLLATE NOCASE",
+            arrayOf(address),
+            null,
+        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    } catch (_: Exception) {
+        null // as in contacts()
+    }
+
     private fun Suggestion.matches(q: String) = name.contains(q, ignoreCase = true) || email.contains(q, ignoreCase = true)
 
     private fun contacts(context: Context, q: String, max: Int): List<Suggestion> = try {
