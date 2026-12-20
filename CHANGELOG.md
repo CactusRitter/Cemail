@@ -4,6 +4,7 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- La tarjeta del calendario de un correo se puede cerrar con una X; vuelve a salir al abrir el correo otra vez.
 
 ## 3.2.2 — 2026-12-20
 - Ajustes: «Copia de seguridad» pasa al final, justo antes de «Diagnóstico».

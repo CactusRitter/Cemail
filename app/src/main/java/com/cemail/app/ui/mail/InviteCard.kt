@@ -9,6 +9,7 @@ import android.provider.CalendarContract
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ce.kit.ui.PlainIconButton
 import com.ce.kit.ui.SoftButton
 import com.ce.kit.ui.glass.GlassKind
 import com.ce.kit.ui.glass.glass
@@ -89,90 +92,97 @@ private suspend fun fromText(mail: Mail, vm: MailViewModel): List<IcsEvent> {
     return if (events.isNotEmpty() && vm.isMailingList(mail.id) == false) events else emptyList()
 }
 
-/** The events a message invites to, in a glass card above its text. */
+/** The events a message invites to, in a glass card above its text, which [onClose] puts away. */
 @Composable
-fun InviteCard(invites: List<Invite>, modifier: Modifier = Modifier) {
+fun InviteCard(invites: List<Invite>, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val snack = com.ce.kit.ui.LocalSnack.current
     val celander = remember { isInstalled(context, CELANDER) }
-    Column(
+    Row(
         modifier
             .popIn(initialScale = 0.9f)
             .fillMaxWidth()
             .glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card)
-            .heightIn(max = 260.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .heightIn(max = 260.dp),
     ) {
-        if (invites.firstOrNull()?.ics == null) {
-            Text(
-                stringResource(R.string.invite_from_text),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        invites.take(SHOWN).forEachIndexed { n, invite ->
-            if (n > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-            val event = invite.event
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (event.cancelled) {
-                    Text(
-                        stringResource(R.string.invite_cancelled),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 14.dp, top = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (invites.firstOrNull()?.ics == null) {
                 Text(
-                    event.title.ifBlank { stringResource(R.string.no_subject) },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.invite_from_text),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val whenText = whenText(context, event)
-                Text(
-                    if (event.allDay) stringResource(R.string.invite_all_day, whenText) else whenText,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (event.rrule != null) {
+            }
+            invites.take(SHOWN).forEachIndexed { n, invite ->
+                if (n > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+                val event = invite.event
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (event.cancelled) {
+                        Text(
+                            stringResource(R.string.invite_cancelled),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     Text(
-                        stringResource(R.string.invite_repeats),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (event.location.isNotBlank()) {
-                    Text(
-                        event.location,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        event.title.ifBlank { stringResource(R.string.no_subject) },
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val whenText = whenText(context, event)
+                    Text(
+                        if (event.allDay) stringResource(R.string.invite_all_day, whenText) else whenText,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (event.rrule != null) {
+                        Text(
+                            stringResource(R.string.invite_repeats),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (event.location.isNotBlank()) {
+                        Text(
+                            event.location,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (!event.cancelled) {
+                    SoftButton(
+                        stringResource(R.string.invite_add),
+                        { start(context, snack, insertIntent(invite), R.string.invite_no_app) },
+                        icon = Icons.Filled.DateRange,
+                    )
+                } else if (celander) {
+                    SoftButton(
+                        stringResource(R.string.invite_open_celander),
+                        { start(context, snack, insertIntent(invite).setPackage(CELANDER), R.string.invite_celander_failed) },
+                        icon = Icons.Filled.DateRange,
+                    )
                 }
             }
-            if (!event.cancelled) {
-                SoftButton(
-                    stringResource(R.string.invite_add),
-                    { start(context, snack, insertIntent(invite), R.string.invite_no_app) },
-                    icon = Icons.Filled.DateRange,
-                )
-            } else if (celander) {
-                SoftButton(
-                    stringResource(R.string.invite_open_celander),
-                    { start(context, snack, insertIntent(invite).setPackage(CELANDER), R.string.invite_celander_failed) },
-                    icon = Icons.Filled.DateRange,
+            val more = invites.size - SHOWN
+            if (more > 0) {
+                Text(
+                    pluralStringResource(R.plurals.invite_more, more, more),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        val more = invites.size - SHOWN
-        if (more > 0) {
-            Text(
-                pluralStringResource(R.plurals.invite_more, more, more),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        // Outside the scroll, so it is always at hand.
+        PlainIconButton(Icons.Filled.Close, stringResource(R.string.close), onClose)
     }
 }
 

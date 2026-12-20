@@ -135,6 +135,8 @@ fun ReadScreen(
     }
     // Invitations (.ics), or else appointments written in the text, once the message is read.
     val invites = rememberInvites(loaded?.takeIf { it.id == summary.id }, vm)
+    // Put away with its X only until the message is opened again.
+    var invitesClosed by androidx.compose.runtime.saveable.rememberSaveable(summary.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val snack = com.ce.kit.ui.LocalSnack.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -269,7 +271,7 @@ fun ReadScreen(
                     }
                 }
             }
-            CeReveal(invites.takeIf { it.isNotEmpty() }) { InviteCard(it) }
+            CeReveal(invites.takeIf { it.isNotEmpty() && !invitesClosed }) { InviteCard(it, { invitesClosed = true }) }
             CeReveal(thread.takeIf { it.isNotEmpty() }) { ThreadCard(it, vm) }
             val corners = RoundedCornerShape(readerCorner())
             val drop = readerElevation()
