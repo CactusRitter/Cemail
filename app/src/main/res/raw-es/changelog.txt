@@ -1,3 +1,6 @@
+## 3.2.3
+- La tarjeta del calendario que sale encima de un correo se puede cerrar con una X y el correo ocupa toda la pantalla. Vuelve a salir al abrir el correo otra vez.
+
 ## 3.2.2
 - Ajustes: «Copia de seguridad» está ahora al final, justo antes de «Diagnóstico», y la primera tarjeta ya no se ve cortada por arriba.
 

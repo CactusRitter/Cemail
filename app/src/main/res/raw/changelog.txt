@@ -1,3 +1,6 @@
+## 3.2.3
+- The calendar card above a message can be closed with an X, so the message gets the whole screen. It comes back when you open the message again.
+
 ## 3.2.2
 - Settings: “Backup” is now at the end, just before “Diagnostics”, and the first card no longer looks cut off at the top.
 
