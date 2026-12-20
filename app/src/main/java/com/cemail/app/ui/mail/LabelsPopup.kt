@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -81,7 +82,7 @@ internal fun LabelsPopup(
                 .popIn(initialScale = 0.3f, origin = origin)
                 .widthIn(max = 320.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .glass(RoundedCornerShape(28.dp), GlassKind.Menu, elevation = 12.dp)
+                .glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp)
                 .padding(12.dp),
         ) {
             Text(
@@ -136,7 +137,7 @@ private fun LabelChoices(nodes: List<LabelNode>, depth: Int, mails: List<Mail>, 
 @Composable
 private fun LabelChoice(name: String, on: Boolean, depth: Int, enabled: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.padding(start = (depth * 16).dp).fillMaxWidth().clip(LocalSkin.current.shape(RoundedCornerShape(16.dp)))
+        Modifier.padding(start = (depth * 16).dp).fillMaxWidth().clip(LocalSkin.current.shape(RoundedCornerShape(CeRadius.tile)))
             .toggleable(value = on, enabled = enabled, role = Role.Checkbox) { onToggle() }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

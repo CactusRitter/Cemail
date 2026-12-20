@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import androidx.compose.foundation.clickable
 import com.ce.kit.ui.SoftButton
 import androidx.compose.ui.layout.boundsInRoot
@@ -252,7 +253,7 @@ fun ListScreen(
                         Modifier.fillParentMaxWidth().then(edge).listTransition(0, leaving, entering, epoch).padding(top = 96.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(CemailIcons.Inbox, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(CemailIcons.Inbox, null, Modifier.size(com.ce.kit.ui.glass.CeFabSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             stringResource(
                                 when {
@@ -462,7 +463,7 @@ private fun MailItem(mail: Mail, state: MailUiState, vm: MailViewModel, startIsA
     pending?.let { action ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { pending = null }) {
             androidx.compose.foundation.layout.Column(
-                Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(28.dp), GlassKind.Menu, elevation = 12.dp).padding(24.dp),
+                Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp).padding(24.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -537,31 +538,10 @@ private fun SelectionBar(state: MailUiState, vm: MailViewModel, haze: dev.chrisb
 
 @Composable
 private fun SearchBar(state: MailUiState, vm: MailViewModel, haze: dev.chrisbanes.haze.HazeState) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    GlassPill(Modifier.fillMaxWidth(), hazeState = haze) {
-        PillIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), { vm.setSearching(false) })
-        Box(Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-            if (state.query.isEmpty()) {
-                Text(
-                    stringResource(R.string.search_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-            BasicTextField(
-                value = state.query,
-                onValueChange = vm::setQuery,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            )
-        }
-        if (state.query.isNotEmpty()) PillIcon(Icons.Filled.Close, stringResource(R.string.close), { vm.setQuery("") })
-    }
+    com.ce.kit.ui.CeSearchHeader(
+        state.query, vm::setQuery, stringResource(R.string.search_hint), stringResource(R.string.back), stringResource(R.string.close),
+        { vm.setSearching(false) }, hazeState = haze,
+    )
 }
 
 /** Tappable header of a date section: name, how many messages, and an arrow that opens or closes it. */

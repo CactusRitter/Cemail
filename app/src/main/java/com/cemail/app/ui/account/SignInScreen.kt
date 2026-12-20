@@ -1,5 +1,6 @@
 package com.cemail.app.ui.account
 
+import com.ce.kit.ui.CeRadius
 import androidx.compose.foundation.clickable
 import com.ce.kit.ui.SoftButton
 import com.ce.kit.ui.AccentButton
@@ -67,7 +68,7 @@ fun SignInScreen(
         ) {
             AccountsToAdd(accountsToAdd, onAddRestored, onForgetRestored, Modifier.widthIn(max = 560.dp))
             Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().glass(RoundedCornerShape(32.dp), GlassKind.Card).padding(28.dp),
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().glass(RoundedCornerShape(CeRadius.sheet), GlassKind.Card).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

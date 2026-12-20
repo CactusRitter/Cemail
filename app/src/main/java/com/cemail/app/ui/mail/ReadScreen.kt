@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -220,7 +221,7 @@ fun ReadScreen(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 12.dp, end = 12.dp, top = 88.dp, bottom = 12.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 64.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (folderBox != null || mailLabels.isNotEmpty()) {
@@ -234,7 +235,7 @@ fun ReadScreen(
             // say or do before reading: a snooze reminder, blocked images, or attached files.
             if (notices) {
                 Column(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card).padding(14.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     snoozedUntil?.let {
@@ -332,38 +333,29 @@ fun ReadScreen(
         }
         val muted by produceState(false, summary.id, panel) { value = panel && vm.isMuted(summary.id) }
         var unsubscribing by remember { mutableStateOf(false) }
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            GlassPill(Modifier.fillMaxWidth(), height = 64.dp, floor = PILL_FLOOR) {
-                PillIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), vm::closeMail)
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    Text(
-                        mail.subject.ifBlank { stringResource(R.string.no_subject) },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${mail.senderName} · $quoteWhen",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (attachments.isNotEmpty()) {
-                    Box {
-                        PillIcon(CemailIcons.Attachment, stringResource(R.string.attachments_label), { attachPanel = true })
-                        Text(
-                            attachments.size.toString(),
-                            Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp)) {
+            com.ce.kit.ui.CeBackHeader(
+                vm::closeMail, stringResource(R.string.back),
+                mail.subject.ifBlank { stringResource(R.string.no_subject) },
+                subtitle = "${mail.senderName} · $quoteWhen",
+                end = {
+                    if (attachments.isEmpty()) {
+                        com.ce.kit.ui.glass.GlassIconButton(Icons.Filled.MoreVert, stringResource(R.string.action_more), { panel = true })
+                    } else GlassPill(height = com.ce.kit.ui.glass.GlassButtonSize, floor = PILL_FLOOR) {
+                        Box {
+                            PillIcon(CemailIcons.Attachment, stringResource(R.string.attachments_label), { attachPanel = true })
+                            Text(
+                                attachments.size.toString(),
+                                Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        PillIcon(Icons.Filled.MoreVert, stringResource(R.string.action_more), { panel = true })
                     }
-                }
-                PillIcon(Icons.Filled.MoreVert, stringResource(R.string.action_more), { panel = true })
-            }
+                },
+            )
         }
 
         // Bottom: one glass pill with the main actions (icon and name), floating over the message. The message keeps
@@ -483,7 +475,7 @@ private fun RowScope.PillAction(icon: ImageVector, label: Int, danger: Boolean =
         Modifier
             .weight(1f)
             .pressScale(0.9f)
-            .clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(24.dp)))
+            .clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(CeRadius.panel)))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -511,12 +503,12 @@ private fun MoreMenu(onDismiss: () -> Unit, items: List<PanelItem>) {
             Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(top = 80.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .padding(top = 64.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
                 .popIn(initialScale = 0.5f, origin = TransformOrigin(1f, 0f))
                 // Swallows taps so only the area around the window closes it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .width(284.dp)
-                .glass(RoundedCornerShape(24.dp), GlassKind.Menu, elevation = 12.dp)
+                .glass(RoundedCornerShape(CeRadius.panel), GlassKind.Menu, elevation = 12.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
         ) {
@@ -550,7 +542,7 @@ private fun ThreadCard(thread: List<Mail>, vm: MailViewModel) {
     val context = LocalContext.current
     val snack = com.ce.kit.ui.LocalSnack.current
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card),
     ) {
         Text(
             pluralStringResource(R.plurals.thread_more, thread.size, thread.size),
@@ -600,11 +592,11 @@ private fun AttachmentsPopup(messageId: Long, attachments: List<com.cemail.app.d
             Modifier
                 .align(Alignment.TopEnd)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(top = 80.dp, end = 12.dp, start = 12.dp)
+                .padding(top = 64.dp, end = 12.dp, start = 12.dp)
                 .popIn(initialScale = 0.3f, origin = TransformOrigin(1f, 0f))
                 .widthIn(max = 320.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .glass(RoundedCornerShape(28.dp), GlassKind.Menu, elevation = 12.dp)
+                .glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp)
                 .padding(12.dp),
         ) {
             AttachmentRow(messageId, attachments, vm)

@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -244,7 +245,7 @@ fun ComposeScreen(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(top = 80.dp, bottom = barRoom),
+                .padding(top = 64.dp, bottom = barRoom),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // From, To, Cc and Subject stay fixed under the top bar; only the message (below) scrolls, so the fields never
@@ -289,7 +290,7 @@ fun ComposeScreen(
                 }
             } else {
             Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
-            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card)) {
+            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card)) {
                 if (from != null) {
                     FromField(from, accounts) { picked ->
                         if (picked.id == from.id) return@FromField
@@ -360,13 +361,21 @@ fun ComposeScreen(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                com.ce.kit.ui.GlassTextField(
+                // Flat, like the fields above it: the card is already its box.
+                androidx.compose.foundation.text.BasicTextField(
                     value = draft.subject,
                     onValueChange = { vm.editDraft { d -> d.copy(subject = it) } },
-                    label = stringResource(R.string.compose_subject),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true, keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                    decorationBox = { inner ->
+                        Box {
+                            if (draft.subject.isEmpty()) Text(stringResource(R.string.compose_subject), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            inner()
+                        }
+                    },
                 )
             }
             }
@@ -382,7 +391,7 @@ fun ComposeScreen(
                     .padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card)) {
+            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card)) {
                 RichTextEditor(
                     state = rich,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp)
@@ -408,7 +417,7 @@ fun ComposeScreen(
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.Close, stringResource(R.string.compose_signature_remove), Modifier.size(20.dp)) }
                     }
-                    Box(Modifier.fillMaxWidth().height(170.dp).clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(24.dp)))) {
+                    Box(Modifier.fillMaxWidth().height(170.dp).clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(CeRadius.panel)))) {
                         HtmlBody(HtmlSanitizer.page(signature, 0, ""), true, Modifier.fillMaxSize()) { }
                     }
                 }
@@ -416,7 +425,7 @@ fun ComposeScreen(
             if (draft.quoteMissing) {
                 // A reopened draft whose original message has since been deleted.
                 Row(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card).padding(16.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -441,7 +450,7 @@ fun ComposeScreen(
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.Close, stringResource(R.string.compose_quote_remove), Modifier.size(20.dp)) }
                     }
-                    Box(Modifier.fillMaxWidth().height(320.dp).clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(24.dp)))) {
+                    Box(Modifier.fillMaxWidth().height(320.dp).clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(CeRadius.panel)))) {
                         HtmlBody(HtmlSanitizer.page(quote, 0, draft.quoteCss), draft.quoteShowImages, Modifier.fillMaxSize()) { }
                     }
                 }
@@ -470,7 +479,7 @@ fun ComposeScreen(
             if (draft.attachmentsMissing) {
                 // Attachments of a reopened draft that could not be fetched again: its earlier copy, with them, stays.
                 Row(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card).padding(16.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -490,10 +499,9 @@ fun ComposeScreen(
         }
 
         // Top bar: back, attach, discard, send.
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            GlassPill(Modifier.fillMaxWidth()) {
-                PillIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), { vm.closeCompose(me) })
-                Box(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp)) {
+            com.ce.kit.ui.CeBackHeader({ vm.closeCompose(me) }, stringResource(R.string.back), "", end = {
+            GlassPill(height = com.ce.kit.ui.glass.GlassButtonSize) {
                 PillIcon(CemailIcons.Attachment, stringResource(R.string.compose_attach), { picker.launch("*/*") }, width = 44.dp)
                 PillIcon(Icons.Filled.Delete, stringResource(R.string.compose_discard), vm::discardDraft, width = 44.dp)
                 PillIcon(
@@ -518,6 +526,7 @@ fun ComposeScreen(
                     selected = true, width = 52.dp,
                 )
             }
+            })
         }
 
         if (scheduling) {

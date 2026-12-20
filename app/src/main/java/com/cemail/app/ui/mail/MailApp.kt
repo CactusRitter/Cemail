@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import com.ce.kit.ui.Centered
 import com.ce.kit.ui.Dockable
 import androidx.activity.compose.BackHandler
@@ -510,7 +511,7 @@ private fun UndoBar(undo: UndoEvent?, vm: MailViewModel, modifier: Modifier) {
 private fun SnoozeDialog(onPick: (SnoozeOption) -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(28.dp), GlassKind.Menu, elevation = 12.dp).padding(vertical = 16.dp),
+            Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp).padding(vertical = 16.dp),
         ) {
             Text(stringResource(R.string.snooze_title), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
             SnoozeOption.entries.forEach { option ->

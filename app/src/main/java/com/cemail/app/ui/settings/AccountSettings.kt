@@ -1,5 +1,6 @@
 package com.cemail.app.ui.settings
 
+import com.ce.kit.ui.CeRadius
 import com.ce.kit.ui.SectionTitle
 import com.ce.kit.ui.settings.BigRow
 import com.ce.kit.ui.settings.IconBubble
@@ -99,7 +100,7 @@ internal fun AccountsPage(accounts: List<AccountEntity>, settings: AppSettings, 
     if (accounts.isEmpty()) {
         Text(
             stringResource(R.string.settings_no_accounts),
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), GlassKind.Card).padding(18.dp),
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card).padding(18.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -163,7 +164,7 @@ private fun DefaultAccountRow(isDefault: Boolean, onSet: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .glass(RoundedCornerShape(24.dp), if (isDefault) GlassKind.Pinned else GlassKind.Card)
+            .glass(RoundedCornerShape(CeRadius.panel), if (isDefault) GlassKind.Pinned else GlassKind.Card)
             .clickable(enabled = !isDefault, role = Role.Button, onClick = onSet)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +319,7 @@ internal fun AccountDetailPage(
     if (removing) {
         Dialog(onDismissRequest = { removing = false }) {
             Column(
-                Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), GlassKind.Menu, elevation = 12.dp).padding(24.dp),
+                Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.settings_remove_title), style = MaterialTheme.typography.titleMedium)
@@ -357,7 +358,7 @@ private fun FolderSyncRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(16.dp)))
+            .clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(CeRadius.tile)))
             .toggleable(value = checked == true, enabled = toggles, role = Role.Switch, onValueChange = { onToggle() })
             .padding(start = (depth * 24).dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -545,7 +546,7 @@ private fun SignatureCard(email: String, repo: SettingsRepository) {
     }
     SettingsCard {
         if (html != null) {
-            Box(Modifier.fillMaxWidth().height(170.dp).clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(16.dp)))) {
+            Box(Modifier.fillMaxWidth().height(170.dp).clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(CeRadius.tile)))) {
                 HtmlBody(HtmlSanitizer.page(html, 0, ""), true, Modifier.fillMaxSize()) { }
             }
         } else {

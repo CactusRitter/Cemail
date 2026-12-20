@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import com.ce.kit.ui.DateTimeDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +40,7 @@ fun ScheduleSendDialog(onPick: (Long) -> Unit, onDismiss: () -> Unit) {
         return
     }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(28.dp), GlassKind.Menu, elevation = 12.dp).padding(vertical = 16.dp)) {
+        Column(Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp).padding(vertical = 16.dp)) {
             Text(stringResource(R.string.schedule_title), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
             SnoozeOption.entries.forEach { option ->
                 ScheduleRow(stringResource(option.label)) { onPick(option.at(System.currentTimeMillis())) }

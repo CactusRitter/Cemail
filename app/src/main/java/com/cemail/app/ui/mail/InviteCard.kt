@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeRadius
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -98,7 +99,7 @@ fun InviteCard(invites: List<Invite>, modifier: Modifier = Modifier) {
         modifier
             .popIn(initialScale = 0.9f)
             .fillMaxWidth()
-            .glass(RoundedCornerShape(24.dp), GlassKind.Card)
+            .glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card)
             .heightIn(max = 260.dp)
             .verticalScroll(rememberScrollState())
             .padding(14.dp),
