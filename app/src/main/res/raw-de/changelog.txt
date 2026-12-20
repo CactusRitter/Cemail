@@ -1,3 +1,8 @@
+## 3.2.0
+- Flüssige Animationen, wo vorher alles auf einmal erschien: Ordnertitel, Hinweise und Unterhaltung einer Mail, Fenster und der Schreiben-Knopf.
+- Lesen, Schreiben und Suchen haben denselben Kopf wie die anderen Bildschirme.
+- Gleiches Aussehen in allen Apps: kleinere runde Knöpfe auf jedem Bildschirm an derselben Stelle und gleich hohe Zeilen in den Einstellungen.
+
 ## 3.1.1
 - Der Update-Hinweis nennt jetzt die App selbst statt „Cenotes“.
 

@@ -1,3 +1,8 @@
+## 3.2.0
+- Smooth animations where things used to appear at once: folder title, notices and conversation of a mail, windows and the compose button.
+- Reading, writing and searching use the same header as the other screens.
+- Same look in every app: smaller round buttons in the same place on every screen, and Settings with even rows.
+
 ## 3.1.1
 - The update notice now uses the app's own name instead of "Cenotes".
 
