@@ -235,12 +235,7 @@ fun ImapSetupScreen(
                 // No bar, as in Settings: the back button where every screen has its button.
                 com.ce.kit.ui.CeHeader(
                     start = { com.ce.kit.ui.glass.GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClose) },
-                    title = {
-                        Text(
-                            stringResource(if (yahoo) R.string.account_add_yahoo else R.string.imap_title),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    },
+                    title = { com.ce.kit.ui.CeHeaderTitle(stringResource(if (yahoo) R.string.account_add_yahoo else R.string.imap_title), shrinkToFit = true) },
                 )
             }
         }
