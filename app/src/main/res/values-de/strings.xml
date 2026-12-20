@@ -7,7 +7,7 @@
     <string name="a11y_unread">Ungelesen</string>
     <string name="a11y_starred">Markiert</string>
     <string name="settings_section_backup">Sicherung</string>
-    <string name="settings_row_backup_body">Einstellungen, Konten und Signaturen in einer Datei, für ein anderes Gerät</string>
+    <string name="settings_row_backup_body">Einstellungen, Konten und Signaturen</string>
     <string name="backup_title">Sicherung von Cemail</string>
     <string name="backup_body">Speichert deine Einstellungen, Signaturen, die Liste deiner Konten und deine stummgeschalteten, angehefteten und zurückgestellten Nachrichten in einer Datei deiner Wahl (Drive, Downloads…). Stelle sie hier oder auf einem anderen Gerät wieder her: Danach meldest du dich nur noch bei deinen Konten an. Passwörter und Kontozugänge sind nie enthalten.</string>
     <string name="backup_private">Die Datei enthält deine Adressen, deine Mailserver und deine Signaturen. Bewahre sie an einem Ort auf, der dir gehört.</string>
@@ -282,7 +282,7 @@
     <string name="account_add_google">Google</string>
     <string name="account_add_other">Anderes Konto (IMAP)</string>
     <string name="account_add_yahoo">Yahoo</string>
-    <string name="add_yahoo_body">Yahoo Mail, mit einem App-Passwort</string>
+    <string name="add_yahoo_body">Mit einem App-Passwort</string>
     <string name="yahoo_email">Yahoo-Adresse (…@yahoo.com)</string>
     <string name="yahoo_password">Yahoo-App-Passwort</string>
     <string name="yahoo_steps_title">Yahoo braucht ein App-Passwort</string>
@@ -348,13 +348,13 @@
     <string name="unsub_done">Anfrage gesendet. Vielleicht kommen noch ein oder zwei letzte Nachrichten.</string>
     <string name="unsub_failed">Der Absender hat die Anfrage nicht angenommen. Versuche es auf seiner eigenen Seite.</string>
     <!-- Settings reorganised: sections, gestures, account pages (0.32.0) -->
-    <string name="settings_row_messages_body">Bilder, Gruppierung und Absender-Label</string>
+    <string name="settings_row_messages_body">Bilder, Gruppen und Absender</string>
     <string name="settings_notifications_page">Benachrichtigungen und Synchronisierung</string>
-    <string name="settings_row_notifications_body">Hinweise, Prüfintervall und Senden rückgängig machen</string>
+    <string name="settings_row_notifications_body">Hinweise, Abruf und Rückgängig</string>
     <string name="settings_row_appearance_body">Hell oder dunkel, Farbe und Glas</string>
     <string name="settings_row_diagnostics_body">Aktivitätsprotokoll und letzter Fehler</string>
     <string name="settings_gestures_title">Wischgesten</string>
-    <string name="settings_swipe_summary">Rechts: %1$s · Links: %2$s</string>
+    <string name="settings_swipe_summary">→ %1$s · ← %2$s</string>
     <string name="settings_swipe_right_title">Nach rechts wischen</string>
     <string name="settings_swipe_right_body">Eine Nachricht von links nach rechts ziehen.</string>
     <string name="settings_swipe_left_title">Nach links wischen</string>
@@ -395,7 +395,7 @@
     <string name="add_account_title">Konto hinzufügen</string>
     <string name="add_google_body">Gmail- und Google-Konten</string>
     <string name="add_microsoft_body">Outlook, Hotmail und Microsoft 365</string>
-    <string name="add_imap_body">Jeder andere Anbieter: Du gibst Server und Passwort ein</string>
+    <string name="add_imap_body">Jeder Anbieter, mit eigenem Server</string>
     <string name="account_provider_imap">IMAP</string>
     <string name="account_row_body">%1$s · %2$s</string>
     <string name="account_sync_title">Nach neuen E-Mails suchen</string>

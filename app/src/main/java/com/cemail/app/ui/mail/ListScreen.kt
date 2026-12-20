@@ -386,7 +386,7 @@ fun ListScreen(
                 Modifier
                     .popIn(delayMillis = 220, initialScale = 0.3f)
                     .pressScale(0.88f)
-                    .size(60.dp)
+                    .size(56.dp)
                     .glass(com.ce.kit.ui.theme.LocalSkin.current.fabCorner?.let { RoundedCornerShape(it) } ?: CircleShape, com.ce.kit.ui.glass.fabKind(), elevation = 10.dp, hazeState = haze)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.compose)) { vm.newDraft() },
                 contentAlignment = Alignment.Center,

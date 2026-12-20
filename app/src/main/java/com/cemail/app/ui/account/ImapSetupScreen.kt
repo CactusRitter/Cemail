@@ -54,8 +54,6 @@ import com.cemail.app.data.imap.ImapPresets
 import com.cemail.app.data.imap.Security
 import com.ce.kit.ui.glass.GlassBackground
 import com.ce.kit.ui.glass.GlassKind
-import com.ce.kit.ui.glass.GlassPill
-import com.ce.kit.ui.glass.PillIcon
 import com.ce.kit.ui.glass.glass
 import com.ce.kit.ui.glass.pressScale
 import kotlinx.coroutines.launch
@@ -233,15 +231,17 @@ fun ImapSetupScreen(
                     AccentButton(stringResource(if (checking) R.string.imap_checking else R.string.imap_add), { submit() }, enabled = !checking)
                 }
             }
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                GlassPill(Modifier.fillMaxWidth(), height = 64.dp) {
-                    PillIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClose)
-                    Text(
-                        stringResource(if (yahoo) R.string.account_add_yahoo else R.string.imap_title),
-                        Modifier.weight(1f).padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp)) {
+                // No bar, as in Settings: the back button where every screen has its button.
+                com.ce.kit.ui.CeHeader(
+                    start = { com.ce.kit.ui.glass.GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClose) },
+                    title = {
+                        Text(
+                            stringResource(if (yahoo) R.string.account_add_yahoo else R.string.imap_title),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
+                )
             }
         }
     }

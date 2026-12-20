@@ -9,7 +9,7 @@
     <string name="a11y_unread">Unread</string>
     <string name="a11y_starred">Starred</string>
     <string name="settings_section_backup">Backup</string>
-    <string name="settings_row_backup_body">Settings, accounts and signatures in a file, to bring to another device</string>
+    <string name="settings_row_backup_body">Settings, accounts and signatures</string>
     <string name="backup_title">Backup of Cemail</string>
     <string name="backup_body">Saves your settings, signatures, the list of your accounts and your muted, pinned and snoozed messages to a file you choose (Drive, Downloads…). Restore it here or on another device: then you only sign in to your accounts again. Passwords and account access are never in it.</string>
     <string name="backup_private">The file holds your addresses, your mail servers and your signatures, so keep it somewhere of your own.</string>
@@ -352,11 +352,11 @@
     <!-- Settings reorganised: sections, gestures, account pages (0.32.0) -->
     <string name="settings_row_messages_body">Images, grouping and sender label</string>
     <string name="settings_notifications_page">Notifications and sync</string>
-    <string name="settings_row_notifications_body">Alerts, check interval and undo send</string>
+    <string name="settings_row_notifications_body">Alerts, sync and undo send</string>
     <string name="settings_row_appearance_body">Light or dark, colour and glass</string>
     <string name="settings_row_diagnostics_body">Activity log and last error</string>
     <string name="settings_gestures_title">Swipe gestures</string>
-    <string name="settings_swipe_summary">Right: %1$s · Left: %2$s</string>
+    <string name="settings_swipe_summary">→ %1$s · ← %2$s</string>
     <string name="settings_swipe_right_title">Swipe right</string>
     <string name="settings_swipe_right_body">Drag a message from left to right.</string>
     <string name="settings_swipe_left_title">Swipe left</string>
@@ -397,7 +397,7 @@
     <string name="add_account_title">Add an account</string>
     <string name="add_google_body">Gmail and Google accounts</string>
     <string name="add_microsoft_body">Outlook, Hotmail and Microsoft 365</string>
-    <string name="add_imap_body">Any other provider: you enter the server and the password</string>
+    <string name="add_imap_body">Any provider, with server and password</string>
     <string name="account_provider_imap">IMAP</string>
     <string name="account_row_body">%1$s · %2$s</string>
     <string name="account_sync_title">Check for new mail</string>
