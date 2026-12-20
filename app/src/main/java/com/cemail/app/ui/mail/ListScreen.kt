@@ -376,9 +376,15 @@ fun ListScreen(
         if (labelPanel) LabelsPopup(chosenMails, selectionLabels, vm, onDismiss = { labelPanel = false }, keepOpen = false, fromTop = true)
 
         // Compose button (Thunderbird has a floating "write" button).
-        if (!selecting && !state.searching) {
+        // It pops in by itself; selecting or searching takes it away shrinking.
+        val fabMotion = com.ce.kit.ui.LocalMotion.current
+        androidx.compose.animation.AnimatedVisibility(
+            !selecting && !state.searching, Modifier.align(com.ce.kit.ui.glass.floatingCorner()),
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = androidx.compose.animation.fadeOut(fabMotion.exit()) + androidx.compose.animation.scaleOut(fabMotion.exit(), 0.6f),
+        ) {
           androidx.compose.foundation.layout.Column(
-            Modifier.align(com.ce.kit.ui.glass.floatingCorner()).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {

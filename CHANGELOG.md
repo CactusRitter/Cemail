@@ -4,6 +4,7 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Animaciones en lo que aparecía de golpe: el título al cambiar de carpeta, avisos, invitaciones y conversación de un correo, diálogos al cerrarse, botón de escribir y opciones avanzadas al añadir una cuenta.
 - Leer, escribir y buscar usan la misma cabecera que las demás pantallas; el campo Asunto ya no tiene un recuadro propio que se salía.
 - Diseño: botones redondos más pequeños y en el mismo sitio en todas las pantallas, Ajustes sin barra y con todas las filas iguales.
 

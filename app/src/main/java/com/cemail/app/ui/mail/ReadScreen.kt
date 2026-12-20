@@ -1,5 +1,7 @@
 package com.cemail.app.ui.mail
 
+import com.ce.kit.ui.CeLeaving
+import com.ce.kit.ui.CeReveal
 import com.ce.kit.ui.CeRadius
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -233,7 +235,7 @@ fun ReadScreen(
             }
             // The sender and subject are in the pill above; this card only appears when there is something to
             // say or do before reading: a snooze reminder, blocked images, or attached files.
-            if (notices) {
+            CeReveal(notices) {
                 Column(
                     Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.panel), GlassKind.Card).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -248,7 +250,8 @@ fun ReadScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    if (hasRemoteImages && !showImages) {
+                    // Still drawn while the card closes after "Show images".
+                    if (hasRemoteImages && (!showImages || !notices)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 stringResource(R.string.images_blocked),
@@ -266,8 +269,8 @@ fun ReadScreen(
                     }
                 }
             }
-            if (invites.isNotEmpty()) InviteCard(invites)
-            if (thread.isNotEmpty()) ThreadCard(thread, vm)
+            CeReveal(invites.takeIf { it.isNotEmpty() }) { InviteCard(it) }
+            CeReveal(thread.takeIf { it.isNotEmpty() }) { ThreadCard(it, vm) }
             val corners = RoundedCornerShape(readerCorner())
             val drop = readerElevation()
             val cardShape = com.ce.kit.ui.theme.LocalSkin.current.shape(corners)
@@ -382,12 +385,12 @@ fun ReadScreen(
             }
         }
 
-        if (unsubscribing) unsubscribe?.let { info ->
+        CeLeaving(unsubscribe.takeIf { unsubscribing }) { info ->
             UnsubscribeDialog(mail.senderName, mail.accountId, info, vm, onDismiss = { unsubscribing = false })
         }
         if (attachPanel) AttachmentsPopup(mail.id, attachments, vm) { attachPanel = false }
         if (labelPanel) LabelsPopup(listOf(mail), mapOf(mail.accountId to accountLabels), vm, onDismiss = { labelPanel = false })
-        if (infoPanel) {
+        CeLeaving(Unit.takeIf { infoPanel }) {
             val whenFull = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.FULL, java.text.DateFormat.MEDIUM, java.util.Locale.getDefault())
                 .format(java.util.Date(mail.timeMillis))
             val account = accounts.firstOrNull { it.id == mail.accountId }?.email ?: mail.accountId.ifBlank { "-" }
@@ -550,7 +553,7 @@ private fun ThreadCard(thread: List<Mail>, vm: MailViewModel) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
         )
-        if (expanded) {
+        CeReveal(expanded) {
             Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                 thread.forEach { m ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))

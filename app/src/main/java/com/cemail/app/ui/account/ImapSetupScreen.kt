@@ -1,5 +1,6 @@
 package com.cemail.app.ui.account
 
+import com.ce.kit.ui.CeReveal
 import androidx.compose.foundation.clickable
 import com.ce.kit.ui.SelectableChip
 import com.ce.kit.ui.AccentButton
@@ -193,7 +194,7 @@ fun ImapSetupScreen(
                         label = stringResource(R.string.imap_name),
                     )
                 }
-                if (unknownProvider) {
+                CeReveal(unknownProvider) {
                     Text(
                         stringResource(R.string.imap_server_unknown),
                         Modifier.padding(horizontal = 8.dp),
@@ -207,7 +208,7 @@ fun ImapSetupScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                if (advanced) {
+                CeReveal(advanced) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         com.ce.kit.ui.GlassTextField(
                             value = username, onValueChange = { username = it }, singleLine = true,
@@ -219,7 +220,7 @@ fun ImapSetupScreen(
                         ServerBlock(R.string.imap_server_out, smtpHost, { smtpHost = it }, smtpPort, { smtpPort = it }, smtpStartTls, { smtpStartTls = it }, colors)
                     }
                 }
-                error?.let {
+                CeReveal(error) {
                     Text(stringResource(it), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 Row(
