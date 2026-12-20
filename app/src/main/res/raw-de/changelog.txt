@@ -1,3 +1,6 @@
+## 3.2.2
+- Einstellungen: „Sicherung“ steht jetzt am Ende, direkt vor „Diagnose“, und die erste Karte wirkt oben nicht mehr abgeschnitten.
+
 ## 3.2.1
 - An, Cc und Bcc: Die ganze Zeile reagiert auf dein Tippen, nicht nur ein kleiner Teil.
 - Empfänger erscheinen mit ihrem Namen, aus deinen Kontakten oder aus den Mails, die sie dir geschickt haben.

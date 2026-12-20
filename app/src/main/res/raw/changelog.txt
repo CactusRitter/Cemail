@@ -1,3 +1,6 @@
+## 3.2.2
+- Settings: “Backup” is now at the end, just before “Diagnostics”, and the first card no longer looks cut off at the top.
+
 ## 3.2.1
 - To, Cc and Bcc: the whole row answers to your tap, not just a small part of it.
 - Recipients show by their name, from your contacts or from the mails they sent you.

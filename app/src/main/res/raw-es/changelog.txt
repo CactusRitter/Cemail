@@ -1,3 +1,6 @@
+## 3.2.2
+- Ajustes: «Copia de seguridad» está ahora al final, justo antes de «Diagnóstico», y la primera tarjeta ya no se ve cortada por arriba.
+
 ## 3.2.1
 - Para, Cc y Cco: toda la fila responde al toque, no solo una parte pequeña.
 - Los destinatarios se ven por su nombre, el de tus contactos o el de los correos que te enviaron.
