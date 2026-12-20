@@ -1,3 +1,8 @@
+## 3.2.1
+- An, Cc und Bcc: Die ganze Zeile reagiert auf dein Tippen, nicht nur ein kleiner Teil.
+- Empfänger erscheinen mit ihrem Namen, aus deinen Kontakten oder aus den Mails, die sie dir geschickt haben.
+- Die Hinweise unten sind kleiner und verdecken die Knöpfe nicht mehr.
+
 ## 3.2.0
 - Flüssige Animationen, wo vorher alles auf einmal erschien: Ordnertitel, Hinweise und Unterhaltung einer Mail, Fenster und der Schreiben-Knopf.
 - Lesen, Schreiben und Suchen haben denselben Kopf wie die anderen Bildschirme.

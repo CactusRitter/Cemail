@@ -1,3 +1,8 @@
+## 3.2.1
+- Para, Cc y Cco: toda la fila responde al toque, no solo una parte pequeña.
+- Los destinatarios se ven por su nombre, el de tus contactos o el de los correos que te enviaron.
+- Los avisos de abajo son más pequeños y ya no tapan los botones.
+
 ## 3.2.0
 - Animaciones donde las cosas aparecían de golpe: el título de la carpeta, los avisos y la conversación de un correo, las ventanas y el botón de escribir.
 - Leer, escribir y buscar usan la misma cabecera que las demás pantallas.

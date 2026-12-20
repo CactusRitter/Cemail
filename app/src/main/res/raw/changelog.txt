@@ -1,3 +1,8 @@
+## 3.2.1
+- To, Cc and Bcc: the whole row answers to your tap, not just a small part of it.
+- Recipients show by their name, from your contacts or from the mails they sent you.
+- The messages at the bottom are smaller and no longer cover the buttons.
+
 ## 3.2.0
 - Smooth animations where things used to appear at once: folder title, notices and conversation of a mail, windows and the compose button.
 - Reading, writing and searching use the same header as the other screens.
