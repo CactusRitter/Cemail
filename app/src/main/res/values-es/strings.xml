@@ -440,7 +440,7 @@
         <item quantity="other">%d correos más encontrados en el servidor.</item>
     </plurals>
     <string name="sync_window_title">Correos sincronizados</string>
-    <string name="sync_window_body">Cuántos correos de cada cuenta se quedan en el dispositivo por sí solos. Los más antiguos llegan con «Cargar más» al final de una lista. Más correos hacen la primera sincronización más lenta y ocupan más espacio.</string>
+    <string name="sync_window_body">Cuántos correos de cada cuenta se quedan en el dispositivo por sí solos. Los más antiguos llegan con «Cargar más» al final de una lista. Más correos hacen la primera sincronización más lenta y ocupan más espacio. Se guardan como máximo 1.000 por carpeta (los destacados, fijados y pospuestos no cuentan); el resto sigue en el servidor.</string>
     <string name="sync_window_normal">Normal</string>
     <string name="settings_section_updates">Actualizaciones</string>
     <string name="settings_version">Versión %1$s</string>

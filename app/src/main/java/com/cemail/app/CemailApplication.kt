@@ -219,6 +219,10 @@ class CemailApplication : Application() {
                 }
             }
         }
+        // The copy on the phone keeps to its limit (only now, with nothing on screen yet).
+        appScope.launch(Dispatchers.IO) {
+            try { com.cemail.app.data.mail.LocalLimit.apply(database.messages(), java.io.File(filesDir, "inline")) } catch (e: Exception) { AppLog.e("storage", "could not trim the local copy", e) }
+        }
         // The Outbox: the delivery always follows the earliest message waiting to be sent.
         appScope.launch {
             database.messages().nextSend().distinctUntilChanged().collect { com.cemail.app.sync.OutboxWorker.schedule(this@CemailApplication, it) }

@@ -7,6 +7,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/`. Lo compartido: `CeKit/doc
 - Gmail con sincronización incremental (data/gmail/GmailApi.kt), Outlook (data/graph/GraphApi.kt), IMAP/SMTP sin búsqueda en servidor ni etiquetas (data/imap/)
 - Varias cuentas: orden, predeterminada, color y foto (ui/mail/AccountSwitcher.kt)
 - Push de Gmail (data/push/Push.kt) y sincronización en segundo plano (sync/SyncWorker.kt)
+- Tope de la copia local: 1.000 correos por carpeta y cuenta, sin contar destacados, fijados ni pospuestos; al arrancar el proceso, nunca con algo en pantalla; limpia también `kept_messages` y las imágenes incrustadas huérfanas de Gmail (data/mail/LocalLimit.kt, `LocalLimitTest`)
 
 ## Bandeja y organización
 - Bandeja unificada; Recibidos, Enviados, Borradores, Salida, Programados, Pospuestos, Destacados, Spam, Papelera, Archivo (ui/mail/MailApp.kt, ListScreen.kt)

@@ -168,6 +168,30 @@ interface MessageDao {
     @Query("DELETE FROM kept_messages WHERE accountId = :accountId")
     suspend fun forgetKept(accountId: String)
 
+    /** The folders of the server that hold more than [limit] messages on the phone (drafts and the Outbox are never cut). */
+    @Query(
+        "SELECT accountId, folder, COUNT(*) AS total FROM messages WHERE remoteId IS NOT NULL AND folder NOT IN ('DRAFTS', 'OUTBOX') " +
+            "GROUP BY accountId, folder HAVING COUNT(*) > :limit",
+    )
+    suspend fun crowdedFolders(limit: Int): List<FolderCount>
+
+    /** The messages of a folder past its newest [limit], leaving out those the user marked (starred, pinned, snoozed). */
+    @Query(
+        "SELECT localId FROM messages WHERE accountId = :accountId AND folder = :folder AND remoteId IS NOT NULL " +
+            "AND starred = 0 AND pinned = 0 AND snoozedUntil IS NULL ORDER BY timeMillis DESC, localId DESC LIMIT -1 OFFSET :limit",
+    )
+    suspend fun beyondNewest(accountId: String, folder: String, limit: Int): List<Long>
+
+    /** Marks of messages brought by hand that are no longer on the phone. */
+    @Query(
+        "DELETE FROM kept_messages WHERE NOT EXISTS (SELECT 1 FROM messages " +
+            "WHERE messages.accountId = kept_messages.accountId AND messages.remoteId = kept_messages.remoteId)",
+    )
+    suspend fun forgetKeptWithoutMessage(): Int
+
+    @Query("SELECT remoteId FROM messages WHERE accountId = :accountId AND remoteId IS NOT NULL")
+    suspend fun remoteIds(accountId: String): List<String>
+
     /** How many messages of a folder (or starred, or with a label) the phone holds: Load more looks past them. */
     @Query("SELECT COUNT(*) FROM messages WHERE accountId = :accountId AND folder = :folder AND remoteId IS NOT NULL")
     suspend fun countIn(accountId: String, folder: String): Int
@@ -305,6 +329,9 @@ interface MessageDao {
 /** A conversation the user muted: its new messages go straight to the archive (a Cemail-only rule). */
 @Entity(tableName = "muted_threads", primaryKeys = ["accountId", "threadId"])
 data class MutedThread(val accountId: String, val threadId: String)
+
+/** How many messages of one folder of an account the phone holds. */
+data class FolderCount(val accountId: String, val folder: String, val total: Int)
 
 /** The Cemail-only marks of one message, by its id on the server (what the backup keeps of it). */
 data class LocalMarks(val accountId: String, val remoteId: String, val pinned: Boolean, val snoozedUntil: Long?)
