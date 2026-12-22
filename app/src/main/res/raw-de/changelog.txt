@@ -1,3 +1,16 @@
+## 3.3.1
+- Was du schreibst, wird laufend gespeichert: Beendet Android Cemail, ist die Nachricht beim Öffnen wieder da.
+- Eine geplante Nachricht wird beim Öffnen nicht mehr gekürzt: Sie öffnet sich so, wie du sie geschrieben hast, mit Formatierung und Signatur.
+- Eine Nachricht bleibt unter „Geplant“, bis der Server sie hat, und wird bei einem Verbindungsabbruch nicht doppelt gesendet. Lässt sie sich nicht senden, kommt sie mit ihren Anhängen zurück in die Entwürfe und du bekommst eine Benachrichtigung.
+- Eine Benachrichtigung pro Nachricht, sodass eine neue die vorige nicht mehr verdeckt. „Gelesen“ und „Löschen“ funktionieren auch, wenn Cemail geschlossen war.
+- Archivieren, Löschen oder Markieren ohne Verbindung wird gemerkt und später gesendet. „Rückgängig“ funktioniert auch bei Outlook und IMAP.
+- Zurückgestellte und angeheftete Nachrichten verschwinden nicht mehr, wenn viele neue E-Mails ankommen.
+- Entwürfe von einem anderen Gerät behalten An, Cc und Bcc.
+- Musst du dich bei einem Konto neu anmelden, sagt Cemail es dir.
+- Sind externe Bilder blockiert, wird beim Öffnen einer Nachricht gar nichts mehr aus dem Internet geladen.
+
+Wenn du diese Version zum ersten Mal öffnest, kommen Nachrichten, die eine frühere ungesendet unter „Gesendet“ gelassen hat, in die Entwürfe, mit einer Benachrichtigung für jede.
+
 ## 3.3.0
 - Auf dem Gerät bleiben höchstens 1.000 Nachrichten pro Ordner, die neuesten. Markierte, angeheftete und zurückgestellte bleiben immer. Ältere sind weiter auf dem Server und kommen mit „Weitere Nachrichten laden“ oder über die Suche zurück.
 - Auch die Bilder von Nachrichten, die nicht mehr auf dem Gerät sind, werden gelöscht.

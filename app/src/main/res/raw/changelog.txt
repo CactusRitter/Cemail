@@ -1,3 +1,16 @@
+## 3.3.1
+- What you are writing is saved as you go: if Android closes Cemail, the message is back on the screen when you open it.
+- Opening a scheduled message no longer cuts it: it opens just as you wrote it, with its formatting and signature.
+- A message stays in Scheduled until the server has it, and is never sent twice if the connection drops. If it cannot be sent, it goes back to Drafts with its attachments and you get a notification.
+- One notification per message, so a new one no longer hides the one before. “Read” and “Delete” work even if Cemail was closed.
+- Archiving, deleting or starring without a connection is kept and sent later. Undo also works in Outlook and IMAP.
+- Snoozed and pinned messages no longer disappear when a lot of new mail arrives.
+- Drafts written on another device keep To, Cc and Bcc.
+- If you have to sign in to an account again, Cemail tells you.
+- With external images blocked, nothing at all is loaded from the internet when you open a message.
+
+The first time you open this version, messages that an earlier one left in Sent without having sent them go to Drafts, with a notification for each.
+
 ## 3.3.0
 - The device keeps at most 1,000 messages per folder, the newest ones. Starred, pinned and snoozed messages always stay. Older ones are still on the server and come back with Load more or a search.
 - Pictures of messages that are no longer on the device are deleted too.

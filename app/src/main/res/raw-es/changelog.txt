@@ -1,3 +1,16 @@
+## 3.3.1
+- Lo que escribes se va guardando: si Android cierra Cemail, el mensaje vuelve a la pantalla al abrirlo.
+- Abrir un mensaje programado ya no lo recorta: se abre tal como lo escribiste, con su formato y su firma.
+- Un mensaje se queda en «Programados» hasta que el servidor lo tiene, y no se envía dos veces si se corta la conexión. Si no se puede enviar, vuelve a Borradores con sus adjuntos y te llega un aviso.
+- Un aviso por correo, así que uno nuevo ya no tapa el anterior. «Leído» y «Borrar» funcionan aunque Cemail estuviera cerrado.
+- Archivar, borrar o destacar sin conexión se guarda y se envía después. «Deshacer» funciona también en Outlook e IMAP.
+- Los correos pospuestos y fijados ya no desaparecen cuando llegan muchos correos nuevos.
+- Los borradores escritos en otro dispositivo conservan Para, Cc y Cco.
+- Si tienes que volver a entrar en una cuenta, Cemail te avisa.
+- Con las imágenes externas bloqueadas ya no se carga nada de internet al abrir un correo.
+
+La primera vez que abras esta versión, los mensajes que una anterior dejó en Enviados sin haberlos enviado pasan a Borradores, con un aviso por cada uno.
+
 ## 3.3.0
 - El dispositivo guarda como máximo 1.000 correos por carpeta, los más nuevos. Los destacados, fijados y pospuestos se quedan siempre. Los antiguos siguen en el servidor y vuelven con «Cargar más» o al buscarlos.
 - También se borran las imágenes de los correos que ya no están en el dispositivo.

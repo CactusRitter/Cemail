@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+
+## 3.3.1 — 2026-12-22
 - Enviar: un mensaje se queda en «Programados» hasta que el servidor confirma que lo tiene; ya no aparece en Enviados sin haber salido. Si Android cierra la app a mitad o se corta la conexión, Cemail pregunta al servidor antes de volver a enviarlo, para no mandarlo dos veces. Si no se puede saber (con IMAP, casi siempre; con Outlook, si no aparece en Enviados), vuelve a Borradores y te avisa.
 - Enviar: un mensaje que no se puede enviar vuelve a Borradores entero, con sus adjuntos, y te avisa con una notificación. La media hora de intentos cuenta desde el primero, no desde la hora programada. El aviso al enviar dice ahora «Enviando mensaje».
 - La primera vez que se abra esta versión, los mensajes que una versión anterior dejó en Enviados sin haberlos enviado pasan a Borradores, con un aviso por cada uno.
