@@ -1,35 +1,28 @@
 package com.cemail.app.ui.mail
 
-import com.ce.kit.ui.CeRadius
+import androidx.compose.foundation.layout.heightIn
+import com.ce.kit.ui.GlassDialogRow
+import com.ce.kit.ui.GlassDialog
+import com.ce.kit.ui.CeLeaving
 import com.ce.kit.ui.Centered
 import com.ce.kit.ui.Dockable
 import androidx.activity.compose.BackHandler
-import com.ce.kit.ui.SoftButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import com.cemail.app.ui.account.AccountUiState
 import com.cemail.app.ui.account.AccountViewModel
 import com.cemail.app.ui.account.SignInScreen
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DateRange
@@ -37,31 +30,21 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.graphics.TransformOrigin
-import com.ce.kit.ui.glass.bounceSpring
 import com.ce.kit.ui.glass.glassSpring
 import com.ce.kit.ui.glass.softBounceSpring
-import com.ce.kit.ui.glass.popIn
-import com.ce.kit.ui.glass.pressScale
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
@@ -78,10 +61,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.remember
 import com.cemail.app.R
 import com.cemail.app.LaunchRequest
@@ -102,15 +82,10 @@ import androidx.compose.runtime.setValue
 import com.cemail.app.data.mail.Mail
 import com.cemail.app.data.mail.MailBox
 import com.ce.kit.ui.glass.GlassBackground
-import com.ce.kit.ui.glass.GlassKind
 import com.ce.kit.ui.glass.glass
 import com.cemail.app.ui.icons.CemailIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.ui.graphics.graphicsLayer
 
 /** The address of the demo mode: messages "sent" while looking around without an account use it. */
 const val DEMO_ME = "me@cemail.example"
@@ -396,11 +371,11 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             }
             var lastOpen by remember { mutableStateOf(open) }
             if (open != null) lastOpen = open
-            val listScreen: @Composable () -> Unit = {
-                ListScreen(state, vm, filter = listFilter, quickButton = { haze -> QuickButton(settings.quickAction, listFilter, { listFilter = it }, acc, { id -> accountVm.select(id) }, { vm.setSearching(true) }, haze) }, grouped = settings.groupByDate && state.query.isBlank(), groupCards = settings.groupCards, stripeOf = stripeOf, showSenderCircle = settings.showSenderCircle, swipe = settings.swipe, listState = listState, haze = listHaze, onOpenDrawer = { scope.launch { drawer.open() } })
-            }
             // Tablets and open foldables (wide windows): the list and the open message side by side, like Gmail.
             val twoPane = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= TWO_PANE_MIN_WIDTH
+            val listScreen: @Composable () -> Unit = {
+                ListScreen(state, vm, besideMail = twoPane, filter = listFilter, quickButton = { haze -> QuickButton(settings.quickAction, listFilter, { listFilter = it }, acc, { id -> accountVm.select(id) }, { vm.setSearching(true) }, haze) }, grouped = settings.groupByDate && state.query.isBlank(), groupCards = settings.groupCards, stripeOf = stripeOf, showSenderCircle = settings.showSenderCircle, swipe = settings.swipe, listState = listState, haze = listHaze, onOpenDrawer = { scope.launch { drawer.open() } })
+            }
             val screen = when {
                 draft != null -> Screen.COMPOSE
                 showSettings -> Screen.SETTINGS
@@ -462,7 +437,7 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
         }
     }
 
-    state.snoozeTargets?.let { SnoozeDialog(onPick = vm::snooze, onDismiss = vm::dismissSnooze) }
+    CeLeaving(state.snoozeTargets) { SnoozeDialog(onPick = vm::snooze, onDismiss = vm::dismissSnooze) }
     }
 }
 
@@ -531,21 +506,9 @@ private fun UndoBar(undo: UndoEvent?, vm: MailViewModel, modifier: Modifier) {
 
 @Composable
 private fun SnoozeDialog(onPick: (SnoozeOption) -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.popIn(initialScale = 0.75f).fillMaxWidth().glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp).padding(vertical = 16.dp),
-        ) {
-            Text(stringResource(R.string.snooze_title), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-            SnoozeOption.entries.forEach { option ->
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(option) }.padding(horizontal = 24.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(CemailIcons.Snooze, null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(option.label), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
+    GlassDialog(visible = true, title = stringResource(R.string.snooze_title), message = "", confirmLabel = null, onConfirm = {}, onDismiss = onDismiss) {
+        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            SnoozeOption.entries.forEach { option -> GlassDialogRow(CemailIcons.Snooze, stringResource(option.label), { onPick(option) }) }
         }
     }
 }

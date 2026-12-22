@@ -11,8 +11,6 @@
     <string name="backup_title">Sicherung von Cemail</string>
     <string name="backup_body">Speichert deine Einstellungen, Signaturen, die Liste deiner Konten und deine stummgeschalteten, angehefteten und zurückgestellten Nachrichten in einer Datei deiner Wahl (Drive, Downloads…). Stelle sie hier oder auf einem anderen Gerät wieder her: Danach meldest du dich nur noch bei deinen Konten an. Passwörter und Kontozugänge sind nie enthalten.</string>
     <string name="backup_private">Die Datei enthält deine Adressen, deine Mailserver und deine Signaturen. Bewahre sie an einem Ort auf, der dir gehört.</string>
-    <string name="backup_export">Sicherung speichern</string>
-    <string name="backup_import">Sicherung wiederherstellen</string>
     <string name="backup_file">Cemail-einstellungen-%1$s.zip</string>
     <string name="backup_restore_title">Diese Sicherung wiederherstellen?</string>
     <string name="backup_restore_body">Deine Einstellungen und Signaturen werden durch die der Sicherung ersetzt, und ihre stummgeschalteten, angehefteten und zurückgestellten Nachrichten kommen zurück. Danach meldest du dich erneut bei den Konten an, die sie enthält.</string>
@@ -349,7 +347,7 @@
     <string name="unsub_failed">Der Absender hat die Anfrage nicht angenommen. Versuche es auf seiner eigenen Seite.</string>
     <!-- Settings reorganised: sections, gestures, account pages (0.32.0) -->
     <string name="settings_row_messages_body">Bilder, Gruppen und Absender</string>
-    <string name="settings_notifications_page">Benachrichtigungen und Synchronisierung</string>
+    <string name="settings_notifications_page">Mitteilungen und Abruf</string>
     <string name="settings_row_notifications_body">Hinweise, Abruf und Rückgängig</string>
     <string name="settings_row_appearance_body">Hell oder dunkel, Farbe und Glas</string>
     <string name="settings_row_diagnostics_body">Aktivitätsprotokoll und letzter Fehler</string>

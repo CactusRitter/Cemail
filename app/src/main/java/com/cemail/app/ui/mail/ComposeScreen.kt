@@ -36,7 +36,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.ce.kit.ui.glass.fadingTopEdge
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
@@ -49,7 +48,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -533,13 +531,6 @@ fun ComposeScreen(
             })
         }
 
-        if (scheduling) {
-            ScheduleSendDialog(
-                onPick = { at -> scheduling = false; vm.send(me, at = at) },
-                onDismiss = { scheduling = false },
-            )
-        }
-
         // Formatting toolbar, floating over the keyboard.
         // While it fades in or out it is drawn in a layer cut to its own size, which cut away its shadow (the solid one of
         // Brutalist, the soft one of the other looks). The 12 dp margin is inside that layer, so the shadow is too; the bar
@@ -553,6 +544,13 @@ fun ComposeScreen(
                 androidx.compose.animation.scaleOut(com.ce.kit.ui.glass.glassSpring(), targetScale = 0.9f),
         ) {
             Box(Modifier.padding(12.dp)) { FormatBar(rich) }
+        }
+
+        com.ce.kit.ui.CeLeaving(Unit.takeIf { scheduling }) {
+            ScheduleSendDialog(
+                onPick = { at -> scheduling = false; vm.send(me, at = at) },
+                onDismiss = { scheduling = false },
+            )
         }
     }
 }

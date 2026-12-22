@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import androidx.compose.ui.platform.LocalConfiguration
 import com.ce.kit.ui.CeRadius
 import androidx.compose.foundation.clickable
 import com.ce.kit.ui.SoftButton
@@ -21,34 +22,20 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.ce.kit.ui.glass.GroupPos
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import com.ce.kit.ui.glass.GlassIconButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import com.ce.kit.ui.glass.bounceSpring
 import com.ce.kit.ui.glass.glassSpring
 import com.ce.kit.ui.glass.softBounceSpring
 import com.ce.kit.ui.glass.popIn
@@ -76,15 +63,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
@@ -99,7 +81,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import com.ce.kit.ui.glass.GlassBackground
 import com.ce.kit.ui.glass.GlassKind
-import com.ce.kit.ui.glass.GlassPill
 import com.ce.kit.ui.glass.PillIcon
 import com.ce.kit.ui.glass.glass
 import com.cemail.app.ui.icons.CemailIcons
@@ -136,6 +117,8 @@ fun ListScreen(
     quickButton: @Composable (dev.chrisbanes.haze.HazeState) -> Unit = {},
     /** Owned by MailApp so the menu (a sibling of the list inside the drawer) blurs the same sources. */
     haze: dev.chrisbanes.haze.HazeState = rememberHazeState(),
+    /** The list is beside the open message (wide windows): both stand on one background. */
+    besideMail: Boolean = false,
 ) {
     val live = remember(fullState, filter) { fullState.copy(pinned = fullState.pinned.filteredBy(filter), others = fullState.others.filteredBy(filter)) }
     // Changing account, folder or filter swaps the list with an animation: the old rows leave one by one (the list is held
@@ -184,7 +167,7 @@ fun ListScreen(
     Box(Modifier.fillMaxSize()) {
         // The background is a blur source too (as in Cenotes), so the buttons over it get real frosted glass
         // instead of a flat white fill.
-        GlassBackground(Modifier.hazeSource(haze, zIndex = com.ce.kit.ui.glass.GlassLayers.BACKGROUND)) {}
+        GlassBackground(Modifier.hazeSource(haze, zIndex = com.ce.kit.ui.glass.GlassLayers.BACKGROUND), wholeWindow = besideMail) {}
         val empty = state.pinned.isEmpty() && state.others.isEmpty()
         // Pull down to refresh: the indicator shows only for a refresh the user asked for, not for the automatic ones.
         val pullState = rememberPullToRefreshState()
@@ -238,7 +221,7 @@ fun ListScreen(
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp - room,
-                top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 80.dp,
+                top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp,
                 bottom = 120.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(0.dp), // rows of a group touch; the gap after a group is added to its last row
@@ -318,7 +301,7 @@ fun ListScreen(
                 isRefreshing = pulled,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp),
+                    .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 64.dp),
                 containerColor = LocalGlass.current.menu,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -327,7 +310,7 @@ fun ListScreen(
         // Behind the status bar and the top row, once the list has scrolled: what passes below does not mix with them.
         // As tall as the room the list leaves above its first card; drawn before the top row, so it never covers it.
         com.ce.kit.ui.glass.TopScrim(
-            height = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 80.dp,
+            height = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp,
             hazeState = haze,
             visible = listState.canScrollBackward,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -339,7 +322,7 @@ fun ListScreen(
         val barRoom = com.ce.kit.ui.theme.LocalSkin.current.hardShadow
         Box(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 12.dp, end = 12.dp - barRoom, top = 8.dp, bottom = 8.dp - barRoom),
+                .padding(start = 12.dp, end = 12.dp - barRoom, bottom = 8.dp - barRoom),
         ) {
             // Selecting, searching and the normal header swap with a little pop instead of changing at once.
             val barMode = if (selecting) 0 else if (state.searching) 1 else 2
@@ -507,22 +490,17 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun SelectionBar(state: MailUiState, vm: MailViewModel, haze: dev.chrisbanes.haze.HazeState, onLabel: (() -> Unit)? = null) {
     val ids = state.selection
-    GlassPill(Modifier.fillMaxWidth(), hazeState = haze) {
-        PillIcon(Icons.Filled.Close, stringResource(R.string.close), vm::clearSelection)
-        // Just the number: with five buttons there is no room for the word (it broke into pieces in some looks).
-        val countText = stringResource(R.string.selected_count, ids.size)
-        Text(
-            ids.size.toString(),
-            Modifier.weight(1f).padding(horizontal = 4.dp).semantics { contentDescription = countText },
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-        )
-        PillIcon(CemailIcons.Archive, stringResource(R.string.action_archive), { vm.archive(ids) }, width = 44.dp)
-        PillIcon(Icons.Filled.Delete, stringResource(R.string.action_trash), { vm.trash(ids) }, width = 44.dp)
-        PillIcon(CemailIcons.Snooze, stringResource(R.string.action_snooze), { vm.askSnooze(ids) }, width = 44.dp)
-        PillIcon(CemailIcons.Pin, stringResource(R.string.action_pin), { vm.togglePin(ids) }, width = 44.dp)
+    // Six actions: a little narrower than usual where the screen is narrow, so they fit next to the count.
+    val width = if (LocalConfiguration.current.screenWidthDp < 380) 38.dp else 42.dp
+    com.ce.kit.ui.CeSelectionHeader(
+        ids.size, stringResource(R.string.selected_count, ids.size), stringResource(R.string.close), vm::clearSelection, hazeState = haze,
+    ) {
+        PillIcon(CemailIcons.Archive, stringResource(R.string.action_archive), { vm.archive(ids) }, width = width)
+        PillIcon(Icons.Filled.Delete, stringResource(R.string.action_trash), { vm.trash(ids) }, width = width)
+        PillIcon(CemailIcons.Snooze, stringResource(R.string.action_snooze), { vm.askSnooze(ids) }, width = width)
+        PillIcon(CemailIcons.Pin, stringResource(R.string.action_pin), { vm.togglePin(ids) }, width = width)
         // Only when some chosen message has labels to offer (Gmail accounts; Outlook and IMAP have none).
-        if (onLabel != null) PillIcon(CemailIcons.Label, stringResource(R.string.action_labels), onLabel, width = 44.dp)
+        if (onLabel != null) PillIcon(CemailIcons.Label, stringResource(R.string.action_labels), onLabel, width = width)
         // All unread: mark as read; all read: mark as unread; a mix: what Settings → Messages says.
         val markMixedAsRead = (LocalContext.current.applicationContext as com.cemail.app.CemailApplication).settings.state
             .collectAsStateWithLifecycle().value.markSelectionRead
@@ -537,7 +515,7 @@ private fun SelectionBar(state: MailUiState, vm: MailViewModel, haze: dev.chrisb
             Icons.Filled.Email,
             stringResource(if (makeRead) R.string.action_mark_read else R.string.action_mark_unread),
             { vm.markRead(ids, makeRead) },
-            width = 44.dp,
+            width = width,
         )
     }
 }

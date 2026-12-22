@@ -1,7 +1,6 @@
 package com.cemail.app.ui.mail
 
 import android.text.format.DateUtils
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -35,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -60,7 +57,6 @@ import com.cemail.app.data.mail.Mail
 import com.ce.kit.ui.glass.GlassKind
 import com.ce.kit.ui.glass.GroupPos
 import com.ce.kit.ui.glass.glassSegment
-import com.ce.kit.ui.glass.glassSpring
 import com.ce.kit.ui.glass.unreadFill
 import com.ce.kit.ui.glass.selectedOutline
 import com.cemail.app.ui.icons.CemailIcons
@@ -210,7 +206,7 @@ fun MailRow(
                         if (mail.starred) Icons.Filled.Star else CemailIcons.StarOutline,
                         stringResource(if (mail.starred) R.string.action_unstar else R.string.action_star),
                         Modifier.padding(start = 8.dp).size(22.dp).bumpOn(mail.starred).clickable(role = Role.Button, onClick = onToggleStar),
-                        tint = if (mail.starred) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (mail.starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

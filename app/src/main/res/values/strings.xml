@@ -13,8 +13,6 @@
     <string name="backup_title">Backup of Cemail</string>
     <string name="backup_body">Saves your settings, signatures, the list of your accounts and your muted, pinned and snoozed messages to a file you choose (Drive, Downloads…). Restore it here or on another device: then you only sign in to your accounts again. Passwords and account access are never in it.</string>
     <string name="backup_private">The file holds your addresses, your mail servers and your signatures, so keep it somewhere of your own.</string>
-    <string name="backup_export">Save a backup</string>
-    <string name="backup_import">Restore a backup</string>
     <string name="backup_file">Cemail-settings-%1$s.zip</string>
     <string name="backup_restore_title">Restore this backup?</string>
     <string name="backup_restore_body">Your settings and signatures are replaced by those in the backup, and its muted, pinned and snoozed messages come back. Then you sign in again to the accounts it lists.</string>

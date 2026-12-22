@@ -11,8 +11,6 @@
     <string name="backup_title">Copia de Cemail</string>
     <string name="backup_body">Guarda tus ajustes, tus firmas, la lista de tus cuentas y tus correos silenciados, fijados y pospuestos en un archivo que eliges tú (Drive, Descargas…). Restáurala aquí o en otro dispositivo: después solo tendrás que volver a iniciar sesión en tus cuentas. Nunca incluye contraseñas ni el acceso a las cuentas.</string>
     <string name="backup_private">El archivo lleva tus direcciones, tus servidores de correo y tus firmas: guárdalo en un sitio tuyo.</string>
-    <string name="backup_export">Guardar copia</string>
-    <string name="backup_import">Restaurar copia</string>
     <string name="backup_file">Cemail-ajustes-%1$s.zip</string>
     <string name="backup_restore_title">¿Restaurar esta copia?</string>
     <string name="backup_restore_body">Tus ajustes y firmas se sustituyen por los de la copia, y vuelven sus correos silenciados, fijados y pospuestos. Después vuelves a iniciar sesión en las cuentas que trae.</string>

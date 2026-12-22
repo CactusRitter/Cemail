@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,7 +58,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.cemail.app.CemailApplication
 import com.cemail.app.R
 import com.cemail.app.data.AppSettings
@@ -230,7 +228,6 @@ internal fun AccountDetailPage(
     val context = LocalContext.current
     val snack = com.ce.kit.ui.LocalSnack.current
     val app = context.applicationContext as CemailApplication
-    var removing by remember { mutableStateOf(false) }
 
     // Header: who this is.
     SettingsCard {
@@ -315,29 +312,7 @@ internal fun AccountDetailPage(
     }
 
     // --- Remove ---
-    TextAction(R.string.settings_remove_account, MaterialTheme.colorScheme.error) { removing = true }
-    if (removing) {
-        Dialog(onDismissRequest = { removing = false }) {
-            Column(
-                Modifier.fillMaxWidth().glass(RoundedCornerShape(CeRadius.card), GlassKind.Menu, elevation = 12.dp).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(stringResource(R.string.settings_remove_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.settings_remove_body, account.email),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextAction(R.string.cancel, MaterialTheme.colorScheme.onSurface) { removing = false }
-                    TextAction(R.string.settings_remove_account, MaterialTheme.colorScheme.error) {
-                        removing = false
-                        onRemove()
-                    }
-                }
-            }
-        }
-    }
+    TextAction(R.string.settings_remove_account, MaterialTheme.colorScheme.error, onRemove)
 }
 
 /**

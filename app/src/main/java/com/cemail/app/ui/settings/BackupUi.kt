@@ -11,36 +11,28 @@ import com.ce.kit.ui.settings.rememberBackupFiles
 import com.ce.kit.ui.settings.ChoiceChip
 import com.ce.kit.ui.SoftButton
 import com.ce.kit.ui.settings.SettingsCard
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cemail.app.CemailApplication
 import com.cemail.app.R
 import com.cemail.app.data.backup.BackupAccount
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.serialization.json.JsonObject
 import com.ce.kit.ui.theme.CeTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Saving the backup to a file the user picks, and restoring one. */
@@ -69,11 +61,9 @@ fun rememberBackupLaunchers(): BackupLaunchers {
 private val TEXTS = BackupTexts(
     title = R.string.backup_title,
     summary = R.string.backup_body,
-    create = R.string.backup_export,
-    import = R.string.backup_import,
     working = R.string.backup_restored, // unused: Cemail draws its own page and shows no "working" line
     createTitle = R.string.backup_title,
-    createConfirm = R.string.backup_export,
+    createConfirm = com.ce.kit.R.string.kit_backup_create,
     restoreTitle = R.string.backup_restore_title,
     restoreConfirm = R.string.backup_restore_confirm,
     notThisApp = R.string.backup_invalid,

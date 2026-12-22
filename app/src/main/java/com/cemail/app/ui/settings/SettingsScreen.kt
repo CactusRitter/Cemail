@@ -9,35 +9,16 @@ import com.ce.kit.ui.settings.SettingsCard
 import com.ce.kit.ui.settings.AppearancePage as KitAppearancePage
 import com.ce.kit.ui.settings.CeAppearanceActions
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
@@ -45,7 +26,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,11 +39,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
-import com.ce.kit.log.AppLog
-import com.ce.kit.log.CrashLog
 import com.cemail.app.R
 import com.cemail.app.data.AppSettings
 import com.cemail.app.data.SettingsRepository
@@ -72,44 +49,13 @@ import com.cemail.app.data.SwipeDistance
 import com.cemail.app.data.db.AccountEntity
 import com.cemail.app.data.backup.BackupAccount
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ce.kit.ui.glass.GlassPill
-import com.ce.kit.ui.glass.PillIcon
-import com.ce.kit.ui.glass.glassSpring
-import com.ce.kit.ui.glass.softBounceSpring
 import com.cemail.app.ui.icons.CemailIcons
 import com.cemail.app.ui.mail.swipeIcon
-import java.text.NumberFormat
-import kotlin.math.roundToInt
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import com.ce.kit.ui.glass.GlassKind
-import com.ce.kit.ui.glass.bounceSpring
 import com.ce.kit.ui.glass.glass
-import com.ce.kit.ui.glass.pressScale
-import com.cemail.app.ui.mail.shade
 import com.ce.kit.ui.theme.Accent
 import com.ce.kit.ui.theme.ThemeMode
 
@@ -166,6 +112,7 @@ fun SettingsScreen(
     // Owned here, not in BackupPage: the restore question is a GlassDialog, which fills its parent, so it goes in the
     // full-screen Box below and not inside the scrolling page.
     val backupFiles = rememberBackupLaunchers()
+    var removing by remember { mutableStateOf<AccountEntity?>(null) }
     val goBack = { SettingsRoute.parent(route)?.let(onRoute) ?: onClose() }
     val account = SettingsRoute.accountId(route)?.let { id -> accounts.firstOrNull { it.id == id } }
     val title = when {
@@ -187,17 +134,32 @@ fun SettingsScreen(
         route = route, title = title, depth = SettingsRoute::depth, onBack = goBack,
         dock = settings.settingsDock, onDock = repo::setSettingsDock,
         background = false, // the glass background is drawn once, behind every screen
-        overlay = { backupFiles.dialog() },
+        overlay = {
+            backupFiles.dialog()
+            com.ce.kit.ui.CeLeaving(removing) { account ->
+                com.ce.kit.ui.GlassDialog(
+                    visible = true,
+                    title = stringResource(R.string.settings_remove_title),
+                    message = stringResource(R.string.settings_remove_body, account.email),
+                    confirmLabel = stringResource(R.string.settings_remove_account),
+                    onConfirm = {
+                        removing = null
+                        onRoute(SettingsRoute.ACCOUNTS)
+                        onRemoveAccount(account.id)
+                    },
+                    onDismiss = { removing = null },
+                    destructive = true,
+                )
+            }
+        },
+        modalOpen = removing != null,
     ) { target ->
         val targetAccount = SettingsRoute.accountId(target)?.let { id -> accounts.firstOrNull { it.id == id } }
         when {
             target == SettingsRoute.MAIN -> MainPage(settings, accounts.size, onRoute)
             target == SettingsRoute.ACCOUNTS -> AccountsPage(accounts, settings, repo, onRoute)
             target == SettingsRoute.ADD -> AddAccountPage(onAddGoogle, onAddMicrosoft, onAddYahoo, onAddImap)
-            targetAccount != null -> AccountDetailPage(targetAccount, accounts, settings, repo) {
-                onRoute(SettingsRoute.ACCOUNTS)
-                onRemoveAccount(targetAccount.id)
-            }
+            targetAccount != null -> AccountDetailPage(targetAccount, accounts, settings, repo) { removing = targetAccount }
             target == SettingsRoute.MESSAGES -> MessagesPage(settings, repo)
             target == SettingsRoute.GESTURES -> GesturesPage(settings, repo)
             target == SettingsRoute.NOTIFICATIONS -> NotificationsPage(settings, repo)
@@ -221,7 +183,7 @@ private fun MainPage(settings: AppSettings, accountCount: Int, onRoute: (String)
     )
     val rows: List<Triple<String, String, Pair<String, ImageVector>>> = orderedSettingsRows(
         appearance = Triple(stringResource(R.string.settings_section_appearance), stringResource(R.string.settings_row_appearance_body), SettingsRoute.APPEARANCE to CemailIcons.Palette),
-        backup = Triple(stringResource(R.string.settings_section_backup), stringResource(R.string.settings_row_backup_body), SettingsRoute.BACKUP to CemailIcons.Archive),
+        backup = Triple(stringResource(R.string.settings_section_backup), stringResource(R.string.settings_row_backup_body), SettingsRoute.BACKUP to com.ce.kit.ui.BackupIcon),
         own = listOf(
             Triple(stringResource(R.string.settings_section_accounts), pluralStringResource(R.plurals.accounts_count, accountCount, accountCount), SettingsRoute.ACCOUNTS to Icons.Filled.Person),
             Triple(stringResource(R.string.settings_section_messages), stringResource(R.string.settings_row_messages_body), SettingsRoute.MESSAGES to Icons.Filled.Email),
@@ -358,8 +320,13 @@ private fun NotificationsPage(settings: AppSettings, repo: SettingsRepository) {
             }
         },
     )
-    if (settings.notifications) {
-        TextAction(R.string.settings_notifications_test, MaterialTheme.colorScheme.primary) {
+    if (settings.notifications) SettingsCard {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) Text(
+            stringResource(R.string.settings_notifications_blocked),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        ChoiceChip(stringResource(R.string.settings_notifications_test), false) {
             (context.applicationContext as com.cemail.app.CemailApplication).notifier.show(
                 com.cemail.app.notify.MailActionReceiver.TEST_ACCOUNT, null,
                 listOf(com.cemail.app.data.mail.Mail(
@@ -368,14 +335,6 @@ private fun NotificationsPage(settings: AppSettings, repo: SettingsRepository) {
                 )),
             )
         }
-    }
-    if (settings.notifications && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-        Text(
-            stringResource(R.string.settings_notifications_blocked),
-            Modifier.padding(horizontal = 18.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-        )
     }
     SettingsCard {
         Text(stringResource(R.string.settings_sync_title), style = MaterialTheme.typography.titleSmall)
@@ -463,8 +422,8 @@ private fun BackupPage(files: BackupLaunchers, onAddRestored: (BackupAccount) ->
         Text(stringResource(R.string.backup_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.backup_private), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceChip(stringResource(R.string.backup_export), false, onClick = files.save)
-            ChoiceChip(stringResource(R.string.backup_import), false, onClick = files.restore)
+            ChoiceChip(stringResource(com.ce.kit.R.string.kit_backup_create), false, onClick = files.save)
+            ChoiceChip(stringResource(com.ce.kit.R.string.kit_backup_restore), false, onClick = files.restore)
         }
         files.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
     }

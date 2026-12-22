@@ -4,6 +4,13 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Ajustes: las tarjetas dejan ver el fondo, como en el resto de la app, y los botones para elegir tienen un borde que se nota. Las páginas largas siguen hasta el borde de abajo en vez de cortarse en seco.
+- Ajustes, igual en todas las apps: los mismos iconos en «Copia de seguridad» y «Diagnóstico», y los botones «Crear copia» y «Restaurar copia».
+- La cabecera de la lista está a la misma altura que en las demás pantallas: el botón de arriba ya no salta al abrir un correo.
+- En la tableta, la lista y el correo están sobre un solo fondo, sin corte entre los dos, y la barra de acciones se queda en el centro con el tamaño del móvil.
+- Al seleccionar correos, la X, el número y las acciones están como en Cenotes. El menú de tres puntos tiene las mismas filas que en las otras apps y la estrella es del color de la app.
+- «Posponer», «Enviar más tarde» y «Quitar cuenta» usan la ventana común, con su botón para cerrar.
+- «Enviar una notificación de prueba» y el aviso de notificaciones bloqueadas van en su tarjeta. En alemán, el título de esa página cabe en su fila.
 
 ## 3.3.2 — 2026-12-22
 - Avisos instantáneos: el servidor solo apunta un móvil a una dirección si Google o Microsoft confirman que la cuenta es suya. Antes bastaba con conocer la dirección y desmontar la app para saber cuándo llegaba un correo (nunca de quién ni qué decía). Las versiones anteriores dejan de recibir avisos al instante hasta que se actualizan.

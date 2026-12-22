@@ -1,5 +1,6 @@
 package com.cemail.app.ui.mail
 
+import androidx.compose.foundation.layout.IntrinsicSize
 import com.ce.kit.ui.CeLeaving
 import com.ce.kit.ui.CeReveal
 import com.ce.kit.ui.CeRadius
@@ -11,12 +12,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Close
@@ -36,30 +34,20 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import com.ce.kit.ui.glass.popIn
 import com.ce.kit.ui.glass.pressScale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import kotlin.math.roundToInt
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.toArgb
@@ -68,25 +56,15 @@ import androidx.webkit.WebViewFeature
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -97,7 +75,6 @@ import kotlinx.coroutines.launch
 import com.cemail.app.R
 import com.cemail.app.data.gmail.HtmlSanitizer
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.res.pluralStringResource
 import com.cemail.app.data.mail.Folder
 import com.cemail.app.data.mail.Label
@@ -496,7 +473,8 @@ private fun MoreMenu(onDismiss: () -> Unit, items: List<PanelItem>) {
                 .popIn(initialScale = 0.5f, origin = TransformOrigin(1f, 0f))
                 // Swallows taps so only the area around the window closes it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .width(284.dp)
+                .width(IntrinsicSize.Max)
+                .widthIn(max = 284.dp)
                 .glass(RoundedCornerShape(CeRadius.panel), GlassKind.Menu, elevation = 12.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
@@ -512,12 +490,14 @@ private fun MoreMenu(onDismiss: () -> Unit, items: List<PanelItem>) {
                         .popIn(delayMillis = 40 + index * 24, initialScale = 0.9f)
                         .fillMaxWidth()
                         .clickable(role = Role.Button) { onDismiss(); item.onClick() }
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                        // The measures of a GlassMenu, the menu of every other screen and app.
+                        .height(48.dp)
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(item.icon, null, tint = tint)
-                    Text(stringResource(item.label), style = MaterialTheme.typography.bodyLarge, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(item.label), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
