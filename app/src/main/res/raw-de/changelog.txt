@@ -1,3 +1,10 @@
+## 3.4.0
+- Die Einstellungen lassen den Hintergrund durchscheinen, ihre Knöpfe sind gut zu erkennen, und lange Seiten reichen bis ganz nach unten.
+- Der obere Teil der Liste ist so hoch wie auf allen anderen Bildschirmen: Der Knopf springt nicht mehr, wenn du eine Nachricht öffnest.
+- Tablet: Liste und Nachricht teilen sich einen Hintergrund, und die Aktionen bleiben in der Mitte zusammen.
+- Das Auswählen mehrerer Nachrichten, das Drei-Punkte-Menü, „Zurückstellen“ und „Später senden“ sehen aus wie in den anderen Ce-Apps.
+- Der Stern hat die Farbe der App.
+
 ## 3.3.2
 - Sicherheit: Sofort-Benachrichtigungen gehen nur an Handys, die nachweisen, dass ihnen das Konto gehört. Aktualisiere Cemail auf allen deinen Geräten: Frühere Versionen bekommen bis dahin keine Sofort-Benachrichtigungen (sie prüfen weiterhin alle paar Minuten).
 - Cemail öffnet keine Apps, die an einer Nachricht hängen, auch wenn sie wie ein Dokument aussehen.

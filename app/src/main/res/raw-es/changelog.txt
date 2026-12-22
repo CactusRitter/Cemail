@@ -1,3 +1,10 @@
+## 3.4.0
+- Los Ajustes dejan ver el fondo, sus botones se distinguen bien y las páginas largas llegan hasta abajo.
+- La parte de arriba de la lista está a la misma altura que en las demás pantallas: el botón ya no salta al abrir un correo.
+- Tableta: la lista y el correo comparten un solo fondo, y las acciones se quedan juntas en el centro.
+- Seleccionar varios correos, el menú de tres puntos, «Posponer» y «Enviar más tarde» son iguales que en las otras apps Ce.
+- La estrella es del color de la app.
+
 ## 3.3.2
 - Seguridad: los avisos al instante solo llegan a móviles que demuestran que la cuenta es suya. Actualiza Cemail en todos tus dispositivos: las versiones anteriores no reciben avisos al instante hasta que lo hagas (siguen comprobando el correo cada pocos minutos).
 - Cemail no abre aplicaciones que llegan adjuntas a un correo, aunque parezcan un documento.

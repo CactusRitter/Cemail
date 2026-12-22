@@ -1,3 +1,10 @@
+## 3.4.0
+- Settings let the background through, their buttons are easy to tell apart, and long pages reach the bottom of the screen.
+- The top of the list is at the same height as every other screen: the button no longer jumps when you open a message.
+- Tablet: the list and the message share one background, and the actions stay together in the middle.
+- Choosing several messages, the three-dot menu, “Snooze” and “Send later” look the same as in the other Ce apps.
+- The star has the colour of the app.
+
 ## 3.3.2
 - Security: instant notifications only go to phones that prove the account is theirs. Update Cemail on all your devices: earlier versions get no instant notifications until you do (they still check every few minutes).
 - Cemail does not open apps that come attached to a message, even if they look like a document.
