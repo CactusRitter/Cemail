@@ -5,6 +5,9 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 
+- Al girar la pantalla, o en la tableta al volver a Cemail, ya no aparece una franja oscura en el borde de abajo.
+- Diseño Brutalista: la sombra de los botones de arriba es cuadrada, como el botón, y no redonda. En los demás diseños esa sombra ya no se corta en círculo.
+
 ## 3.4.0 — 2026-12-22
 - Ajustes: las tarjetas dejan ver el fondo, como en el resto de la app, y los botones para elegir tienen un borde que se nota. Las páginas largas siguen hasta el borde de abajo en vez de cortarse en seco.
 - Ajustes, igual en todas las apps: los mismos iconos en «Copia de seguridad» y «Diagnóstico», y los botones «Crear copia» y «Restaurar copia».

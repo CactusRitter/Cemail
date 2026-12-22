@@ -9,7 +9,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +28,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         val app = application as CemailApplication
         // Opened from the launcher menu or a widget: MailApp carries the request out once its account is on screen.
         if (savedInstanceState == null) Launches.handle(intent)
@@ -42,17 +40,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val settings by app.settings.state.collectAsStateWithLifecycle()
-            // Light or dark chosen in Settings (not the phone's): the clock and icons of the system bars follow it.
-            val dark = settings.skin.darkBars(settings.isDarkNow())
-            androidx.compose.runtime.LaunchedEffect(dark) {
-                val transparent = android.graphics.Color.TRANSPARENT
-                val style = if (dark) {
-                    androidx.activity.SystemBarStyle.dark(transparent)
-                } else {
-                    androidx.activity.SystemBarStyle.light(transparent, transparent)
-                }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
+            com.ce.kit.ui.CeSystemBars(settings)
             CeTheme(settings) {
                 // Built once: a flow operator must not run in composition (it would make a new flow on every recomposition).
                 val accountOrder = androidx.compose.runtime.remember(app) { app.settings.state.map { it.accountOrder }.distinctUntilChanged() }
