@@ -107,7 +107,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import com.ce.kit.ui.glass.GlassIconButton
 import com.ce.kit.ui.glass.GlassKind
+import com.ce.kit.ui.glass.ActionPill
 import com.ce.kit.ui.glass.GlassPill
+import com.ce.kit.ui.glass.PILL_FLOOR
+import com.ce.kit.ui.glass.PageEnd
+import com.ce.kit.ui.glass.PillAction
+import com.ce.kit.ui.glass.PillCardOverlap
+import com.ce.kit.ui.glass.PillFadeBottom
+import com.ce.kit.ui.glass.PillHiddenBottom
+import com.ce.kit.ui.glass.endingAbovePill
+import com.ce.kit.ui.glass.pageEnd
+import com.ce.kit.ui.glass.trimBottom
 import com.ce.kit.ui.glass.PillIcon
 import com.ce.kit.ui.glass.glass
 import com.cemail.app.ui.icons.CemailIcons
@@ -285,7 +295,7 @@ fun ReadScreen(
                 val page = cleanPage
                 when {
                     // Still reading it from the phone (a moment): an empty card, never a flash of the wrong content.
-                    loaded == null -> Box(Modifier.fillMaxSize().glass(corners, GlassKind.Card, elevation = drop))
+                    loaded == null -> Box(Modifier.fillMaxSize().trimBottom { PillCardOverlap.toPx() }.glass(corners, GlassKind.Card, elevation = drop))
                     // A message with HTML is not shown as plain text first: the card stays empty until the page is
                     // drawn, then the page fades in over it.
                     html.isNotBlank() -> {
@@ -297,7 +307,7 @@ fun ReadScreen(
                         // A page too short to scroll gets its shorter card as it fades in.
                         val end: Density.() -> PageEnd = {
                             val at = webEnd(position)
-                            at.copy(trim = at.trim * alpha.coerceIn(0f, 1f))
+                            at.copy(trim = (at.trim * alpha.coerceIn(0f, 1f)).coerceAtLeast(PillCardOverlap.toPx()))
                         }
                         Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(corners, GlassKind.Card, elevation = drop))
                         if (page != null && settled) {
@@ -319,7 +329,7 @@ fun ReadScreen(
                         val scroll = rememberScrollState()
                         val end: Density.() -> PageEnd = {
                             // Not measured yet: the largest value there is, so the card is whole.
-                            pageEnd(scroll.value.toFloat(), scroll.maxValue.toFloat(), PAGE_HIDDEN_BOTTOM.toPx(), PAGE_FADE_BOTTOM.toPx())
+                            pageEnd(scroll.value.toFloat(), scroll.maxValue.toFloat(), PillHiddenBottom.toPx(), PillFadeBottom.toPx(), least = PillCardOverlap.toPx())
                         }
                         Box(Modifier.fillMaxSize().trimBottom { end().trim }.noShadowOutside(cardShape).glass(corners, GlassKind.Card, elevation = drop))
                         Box(Modifier.fillMaxSize().endingAbovePill(cardShape, end).verticalScroll(scroll).padding(16.dp)) {
@@ -373,17 +383,17 @@ fun ReadScreen(
                 .popIn(delayMillis = 60, initialScale = 0.9f),
         ) {
             // The message is a WebView, which the glass cannot blur: the pills keep a floor of opacity so its text never shows through.
-            GlassPill(Modifier.fillMaxWidth(), height = 64.dp, floor = PILL_FLOOR) {
-                PillAction(CemailIcons.Reply, R.string.pill_reply) { reply() }
-                PillAction(CemailIcons.ReplyAll, R.string.pill_reply_all) { reply(all = true) }
-                PillAction(CemailIcons.Forward, R.string.pill_forward) { reply(forward = true) }
+            ActionPill {
+                PillAction(CemailIcons.Reply, stringResource(R.string.pill_reply), { reply() })
+                PillAction(CemailIcons.ReplyAll, stringResource(R.string.pill_reply_all), { reply(all = true) })
+                PillAction(CemailIcons.Forward, stringResource(R.string.pill_forward), { reply(forward = true) })
                 // The same slot: archive from the inbox, or bring the message back to it from anywhere else.
                 if (mail.folder == Folder.INBOX) {
-                    PillAction(CemailIcons.Archive, R.string.pill_archive) { vm.archive(one) }
+                    PillAction(CemailIcons.Archive, stringResource(R.string.pill_archive), { vm.archive(one) })
                 } else {
-                    PillAction(CemailIcons.Inbox, R.string.pill_inbox) { vm.moveToInbox(one) }
+                    PillAction(CemailIcons.Inbox, stringResource(R.string.pill_inbox), { vm.moveToInbox(one) })
                 }
-                PillAction(Icons.Filled.Delete, R.string.pill_trash, danger = true) { vm.trash(one) }
+                PillAction(Icons.Filled.Delete, stringResource(R.string.pill_trash), { vm.trash(one) }, danger = true)
             }
         }
 
@@ -470,32 +480,6 @@ private class PanelItem(
     val danger: Boolean = false,
     val onClick: () -> Unit,
 )
-
-/** One action of the bottom pill: its icon with a short name under it. */
-@Composable
-private fun RowScope.PillAction(icon: ImageVector, label: Int, danger: Boolean = false, onClick: () -> Unit) {
-    val tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    val name = stringResource(label)
-    Column(
-        Modifier
-            .weight(1f)
-            .pressScale(0.9f)
-            .clip(com.ce.kit.ui.theme.LocalSkin.current.shape(RoundedCornerShape(CeRadius.panel)))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, Modifier.size(24.dp), tint = tint)
-        Text(
-            name,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
 
 /**
  * The rest of the actions on the open message (the main ones are in the bottom pill): a glass list, icon and name
@@ -809,6 +793,3 @@ private fun PlaceChip(icon: ImageVector, text: String, clickLabel: String?, onCl
         )
     }
 }
-
-/** Alpha of the opacity floor under the reader's pills (a safety net: the page is already hidden under the bottom pill). */
-private const val PILL_FLOOR = 0.3f

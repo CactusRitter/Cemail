@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- La tarjeta de un correo largo ya no asoma por las esquinas de la barra de abajo.
+- Por dentro: la barra de acciones pasa a CeKit, compartida con Cenotes y Celander.
 - El móvil guarda como máximo 1.000 correos por carpeta y cuenta, los más nuevos. Los destacados, fijados y pospuestos se quedan siempre, y los borradores no se tocan. Solo se borra la copia del móvil: los antiguos siguen en el servidor y vuelven con «Cargar más» o al buscar. Se aplica al arrancar la app.
 - Las imágenes incrustadas de los correos de Gmail que ya no están en el móvil se borran también (antes se quedaban para siempre).
 

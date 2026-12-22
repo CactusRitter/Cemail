@@ -1,12 +1,15 @@
 package com.cemail.app
 
-import com.cemail.app.ui.mail.PageEnd
-import com.cemail.app.ui.mail.pageEnd
+import com.ce.kit.ui.glass.PageEnd
+import com.ce.kit.ui.glass.pageEnd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderEndTest {
+    @Test
+    fun theCardNeverEndsBelowThePillsMiddle() = assertEquals(PageEnd(32f, 28f, 0f), pageEnd(0f, 500f, 72f, 28f, least = 32f))
+
     @Test
     fun wholeCardWhileThereIsMoreBelow() = assertEquals(PageEnd(0f, 28f, 0f), pageEnd(0f, 500f, 72f, 28f))
 
