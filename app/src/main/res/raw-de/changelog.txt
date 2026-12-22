@@ -1,3 +1,8 @@
+## 3.5.0
+- Nach dem Drehen des Bildschirms oder der Rückkehr zu Cemail auf dem Tablet erscheint unten kein dunkler Streifen mehr.
+- Gmail: Der Knopf zum Leeren von Papierkorb und Spam ist weg. Gmail erlaubt es Cemail nicht und leert beide nach 30 Tagen von selbst. Bei Outlook und IMAP bleibt er.
+- Design „Brutalist“: Der Schatten der Knöpfe oben ist eckig wie der Knopf. In den anderen Designs wird dieser Schatten nicht mehr rund abgeschnitten.
+
 ## 3.4.0
 - Die Einstellungen lassen den Hintergrund durchscheinen, ihre Knöpfe sind gut zu erkennen, und lange Seiten reichen bis ganz nach unten.
 - Der obere Teil der Liste ist so hoch wie auf allen anderen Bildschirmen: Der Knopf springt nicht mehr, wenn du eine Nachricht öffnest.

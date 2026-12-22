@@ -1,3 +1,8 @@
+## 3.5.0
+- After turning the screen, or coming back to Cemail on a tablet, there is no longer a dark strip along the bottom.
+- Gmail: the button to empty the Trash and Spam is gone. Gmail does not let Cemail do it, and it empties both by itself after 30 days. Outlook and IMAP keep it.
+- Brutalist look: the shadow of the buttons at the top is square, like the button. In the other looks that shadow is no longer cut into a circle.
+
 ## 3.4.0
 - Settings let the background through, their buttons are easy to tell apart, and long pages reach the bottom of the screen.
 - The top of the list is at the same height as every other screen: the button no longer jumps when you open a message.

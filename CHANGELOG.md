@@ -5,6 +5,7 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 
+## 3.5.0 — 2026-12-22
 - Gmail: fuera el botón de vaciar la papelera y el spam. No podía funcionar con el permiso que usa Cemail, y Gmail las vacía sola a los 30 días. En Outlook e IMAP sigue.
 - Al girar la pantalla, o en la tableta al volver a Cemail, ya no aparece una franja oscura en el borde de abajo.
 - Diseño Brutalista: la sombra de los botones de arriba es cuadrada, como el botón, y no redonda. En los demás diseños esa sombra ya no se corta en círculo.
