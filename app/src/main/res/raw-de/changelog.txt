@@ -1,3 +1,8 @@
+## 3.3.0
+- Auf dem Gerät bleiben höchstens 1.000 Nachrichten pro Ordner, die neuesten. Markierte, angeheftete und zurückgestellte bleiben immer. Ältere sind weiter auf dem Server und kommen mit „Weitere Nachrichten laden“ oder über die Suche zurück.
+- Auch die Bilder von Nachrichten, die nicht mehr auf dem Gerät sind, werden gelöscht.
+- Die Karte einer langen Nachricht schaut nicht mehr an den Ecken der unteren Leiste hervor.
+
 ## 3.2.3
 - Die Kalenderkarte über einer E-Mail lässt sich mit einem X schließen, dann hat die E-Mail den ganzen Bildschirm. Sie erscheint wieder, wenn du die E-Mail erneut öffnest.
 

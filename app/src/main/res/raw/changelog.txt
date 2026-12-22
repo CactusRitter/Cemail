@@ -1,3 +1,8 @@
+## 3.3.0
+- The device keeps at most 1,000 messages per folder, the newest ones. Starred, pinned and snoozed messages always stay. Older ones are still on the server and come back with Load more or a search.
+- Pictures of messages that are no longer on the device are deleted too.
+- The card of a long message no longer peeks out around the bottom bar.
+
 ## 3.2.3
 - The calendar card above a message can be closed with an X, so the message gets the whole screen. It comes back when you open the message again.
 

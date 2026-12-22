@@ -1,3 +1,8 @@
+## 3.3.0
+- El dispositivo guarda como máximo 1.000 correos por carpeta, los más nuevos. Los destacados, fijados y pospuestos se quedan siempre. Los antiguos siguen en el servidor y vuelven con «Cargar más» o al buscarlos.
+- También se borran las imágenes de los correos que ya no están en el dispositivo.
+- La tarjeta de un correo largo ya no asoma por las esquinas de la barra de abajo.
+
 ## 3.2.3
 - La tarjeta del calendario que sale encima de un correo se puede cerrar con una X y el correo ocupa toda la pantalla. Vuelve a salir al abrir el correo otra vez.
 
