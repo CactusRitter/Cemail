@@ -3,6 +3,7 @@ package com.cemail.app.data.imap
 import com.cemail.app.data.gmail.AttachmentInfo
 import com.cemail.app.data.gmail.GmailParser
 import com.cemail.app.data.gmail.ParsedMessage
+import com.cemail.app.data.gmail.numbered
 import com.sun.mail.imap.IMAPFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -31,13 +32,16 @@ class RemoteMessage(val uid: Long, val seen: Boolean, val flagged: Boolean, val 
 
 /**
  * The IMAP and SMTP side of an account, with Jakarta Mail for Android. Everything here blocks (network): callers run
- * it on Dispatchers.IO. A new connection is opened for each piece of work and closed at the end.
+ * it on Dispatchers.IO. A new connection is opened for each piece of work and closed at the end. The settings are asked
+ * for each time ([source]), so a password changed in the app is used at once.
  */
-class ImapClient(private val config: ImapConfig) {
-    private val imapProtocol = if (config.imapSecurity == Security.SSL) "imaps" else "imap"
-    private val smtpProtocol = if (config.smtpSecurity == Security.SSL) "smtps" else "smtp"
+class ImapClient(private val source: () -> ImapConfig) {
+    constructor(config: ImapConfig) : this({ config })
 
-    private val session: Session by lazy {
+    private fun ImapConfig.imapProtocol() = if (imapSecurity == Security.SSL) "imaps" else "imap"
+    private fun ImapConfig.smtpProtocol() = if (smtpSecurity == Security.SSL) "smtps" else "smtp"
+
+    private fun session(config: ImapConfig): Session {
         val p = Properties()
         for (proto in listOf("imap", "imaps")) {
             p["mail.$proto.connectiontimeout"] = "20000"
@@ -59,11 +63,12 @@ class ImapClient(private val config: ImapConfig) {
             p["mail.smtp.starttls.enable"] = "true"
             p["mail.smtp.starttls.required"] = "true"
         }
-        Session.getInstance(p)
+        return Session.getInstance(p)
     }
 
     fun <T> withStore(block: (Store) -> T): T {
-        val store = session.getStore(imapProtocol)
+        val config = source()
+        val store = session(config).getStore(config.imapProtocol())
         store.connect(config.imapHost, config.imapPort, config.username, config.password)
         try {
             return block(store)
@@ -203,11 +208,15 @@ class ImapClient(private val config: ImapConfig) {
         val time = (message.receivedDate ?: message.sentDate ?: Date(0)).time
         return ParsedMessage(
             subject = try { message.subject.orEmpty() } catch (_: Exception) { "" },
+            cc = addresses(message, Message.RecipientType.CC), bcc = addresses(message, Message.RecipientType.BCC),
             fromName = name, fromEmail = email,
-            to = message.getRecipients(Message.RecipientType.TO)?.joinToString(", ") { (it as? InternetAddress)?.address ?: it.toString() }.orEmpty(),
+            to = addresses(message, Message.RecipientType.TO),
             body = plain, timeMillis = time, hasAttachment = attachment, labels = emptySet(), html = html.orEmpty(),
         )
     }
+
+    private fun addresses(message: Message, type: Message.RecipientType): String =
+        message.getRecipients(type)?.joinToString(", ") { (it as? InternetAddress)?.address ?: it.toString() }.orEmpty()
 
     private fun readText(part: Part): String = try {
         part.content as? String ?: part.inputStream.readBytes().toString(Charsets.UTF_8)
@@ -224,10 +233,29 @@ class ImapClient(private val config: ImapConfig) {
         byUid(folder, uid)?.setFlag(Flags.Flag.FLAGGED, flagged)
     }
 
-    fun move(store: Store, from: IMAPFolder, uid: Long, targetPath: String) {
-        val message = byUid(from, uid) ?: return
+    /** Moves a message and returns its UID in the new folder (every folder numbers its own); null if it cannot be told. */
+    fun move(store: Store, from: IMAPFolder, uid: Long, targetPath: String): Long? {
+        val message = byUid(from, uid) ?: return null
+        val messageId = message.getHeader("Message-ID")?.firstOrNull()
         val target = store.getFolder(targetPath) as IMAPFolder
-        from.moveMessages(arrayOf(message), target)
+        val imap = store as com.sun.mail.imap.IMAPStore
+        val tellsUids = imap.hasCapability("UIDPLUS")
+        val one = arrayOf(message)
+        val uids = if (imap.hasCapability("MOVE")) {
+            if (tellsUids) from.moveUIDMessages(one, target) else null.also { from.moveMessages(one, target) }
+        } else {
+            // Older servers cannot move: a copy, and the original out.
+            val copied = if (tellsUids) from.copyUIDMessages(one, target) else null.also { from.copyMessages(one, target) }
+            message.setFlag(Flags.Flag.DELETED, true)
+            if (tellsUids) from.expunge(one) else from.expunge()
+            copied
+        }
+        return uids?.firstOrNull()?.uid ?: messageId?.let { find(store, targetPath, it) }
+    }
+
+    /** The UID of the newest message of a folder with that Message-ID, or null. */
+    fun find(store: Store, path: String, messageId: String): Long? = inFolder(store, path, readOnly = true) { folder ->
+        folder.search(javax.mail.search.MessageIDTerm(messageId)).lastOrNull()?.let { folder.getUID(it) }
     }
 
     /** Deletes the message for good (used when the account has no Trash folder). */
@@ -273,7 +301,7 @@ class ImapClient(private val config: ImapConfig) {
             }
         }
         try { walk(message, "") } catch (_: Exception) { /* partial list */ }
-        return found
+        return found.numbered()
     }
 
     /** The pictures a message embeds (parts with a Content-ID), downloaded in full. */
@@ -309,12 +337,20 @@ class ImapClient(private val config: ImapConfig) {
 
     /** Sends [raw] (a complete message without From) over SMTP and returns it as it went out, to be kept in Sent. */
     fun send(raw: ByteArray, displayName: String? = null): ByteArray {
+        val config = source()
+        val session = session(config)
         val message = MimeMessage(session, ByteArrayInputStream(raw))
+        val messageId = message.messageID
         message.setFrom(InternetAddress(config.email, displayName?.takeIf { it.isNotBlank() } ?: config.displayName, "UTF-8"))
         message.sentDate = Date()
         message.saveChanges()
-        val transport = session.getTransport(smtpProtocol)
-        transport.connect(config.smtpHost, config.smtpPort, config.username, config.password)
+        messageId?.let { message.setHeader("Message-ID", it) } // saveChanges puts one of its own
+        val transport = session.getTransport(config.smtpProtocol())
+        try {
+            transport.connect(config.smtpHost, config.smtpPort, config.username, config.password)
+        } catch (e: javax.mail.MessagingException) {
+            throw com.cemail.app.data.mail.NotSentException(e) // nothing has left yet
+        }
         try {
             transport.sendMessage(message, message.allRecipients)
         } finally {
@@ -326,7 +362,7 @@ class ImapClient(private val config: ImapConfig) {
     /** Keeps a copy of a sent message in the Sent folder (SMTP servers do not do it, unlike Gmail). */
     fun appendTo(store: Store, path: String, raw: ByteArray, seen: Boolean) {
         val folder = store.getFolder(path) as IMAPFolder
-        val message = MimeMessage(session, ByteArrayInputStream(raw))
+        val message = MimeMessage(null as Session?, ByteArrayInputStream(raw))
         if (seen) message.setFlag(Flags.Flag.SEEN, true)
         folder.appendMessages(arrayOf(message))
     }

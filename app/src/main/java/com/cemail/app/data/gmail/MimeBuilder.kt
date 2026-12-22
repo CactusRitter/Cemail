@@ -12,6 +12,9 @@ import java.util.UUID
 object MimeBuilder {
     private val CRLF = "\r\n".toByteArray()
 
+    /** Repeats the Message-ID a message was sent with. */
+    const val SEND_HEADER = "X-Cemail-Id"
+
     fun build(
         to: String,
         subject: String,
@@ -25,6 +28,8 @@ object MimeBuilder {
         inlineImages: List<InlineImage> = emptyList(),
         /** A ready From header (see [fromHeader]); null leaves it to the server. */
         from: String? = null,
+        /** The message's own id, to recognise it later among the sent ones; null lets the server give it one. */
+        messageId: String? = null,
     ): ByteArray {
         val head = StringBuilder().apply {
             if (!from.isNullOrBlank()) append("From: ").append(oneLine(from)).append("\r\n")
@@ -36,6 +41,11 @@ object MimeBuilder {
             // A reply points at the message it answers, so the conversation stays together in every mail app.
             if (!inReplyTo.isNullOrBlank()) append("In-Reply-To: ").append(oneLine(inReplyTo)).append("\r\n")
             if (!references.isNullOrBlank()) append("References: ").append(oneLine(references)).append("\r\n")
+            if (!messageId.isNullOrBlank()) {
+                append("Message-ID: ").append(oneLine(messageId)).append("\r\n")
+                // Some servers put their own Message-ID over it; they leave this one alone.
+                append(SEND_HEADER).append(": ").append(oneLine(messageId)).append("\r\n")
+            }
             append("MIME-Version: 1.0\r\n")
         }
         val text = textPart(body)

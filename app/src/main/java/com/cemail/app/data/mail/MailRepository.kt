@@ -4,11 +4,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /** What the UI needs from the mail store: the demo store, or a Gmail account cached in Room. */
 interface MailRepository {
     val mails: Flow<List<Mail>>
+
+    /**
+     * The messages, waiting for them if the app has just started: [mails] is empty until they are read from the database,
+     * and that is not the same as having none.
+     */
+    suspend fun loaded(): List<Mail> = mails.first()
 
     /** The Gmail labels the user created, shown as folders. */
     val labels: Flow<List<Label>>
@@ -32,16 +39,15 @@ interface MailRepository {
     /** Saves a message that only lives on the phone (a draft). */
     fun add(mail: Mail)
 
-    /** Sends a message; it shows up in Sent. */
-    fun send(mail: Mail)
     fun nextId(): Long
     fun remove(id: Long)
 
     /**
      * Saves [mail] as a draft in place of the draft [replacing] (if any): one copy only, here and, for accounts that
      * keep drafts on the server, there too. It is only called when the compose screen closes, never while typing.
+     * Returns once the draft is on the phone (the server gets it afterwards).
      */
-    fun saveDraft(mail: Mail, replacing: Long?) {
+    suspend fun saveDraft(mail: Mail, replacing: Long?) {
         replacing?.let(::remove)
         add(mail)
     }
@@ -85,10 +91,10 @@ interface MailRepository {
     /** Puts the message in the Outbox to be sent at [at] (a few seconds ahead for "undo send"). Returns its id. */
     suspend fun schedule(mail: Mail, at: Long): Long
 
-    /** Takes a message out of the Outbox (it will not be sent). */
-    fun cancelScheduled(id: Long)
+    /** Takes a message out of the Outbox (it will not be sent); false if it is already on its way. */
+    suspend fun takeBack(id: Long): Boolean
 
-    /** Sends a message of the Outbox now (called when its time comes). true if it went out. */
+    /** Sends a message of the Outbox now (called when its time comes). true if the server has it. */
     suspend fun deliver(id: Long): Boolean
 
     /** true if the conversation of this message is muted. */
@@ -148,7 +154,6 @@ class DemoMailRepository(seed: List<Mail>, private val demoLabels: List<Label> =
 
     override fun snapshot(ids: Set<Long>) = state.value.filter { it.id in ids }
     override fun add(mail: Mail) = state.update { listOf(mail) + it }
-    override fun send(mail: Mail) = add(mail)
     override fun nextId() = counter++
     override fun remove(id: Long) = state.update { l -> l.filter { it.id != id } }
     override suspend fun refresh(quick: Boolean) = true
@@ -167,7 +172,7 @@ class DemoMailRepository(seed: List<Mail>, private val demoLabels: List<Label> =
         add(mail.copy(folder = Folder.SENT))
         return 0
     }
-    override fun cancelScheduled(id: Long) = Unit
+    override suspend fun takeBack(id: Long) = true
     override suspend fun deliver(id: Long) = false
     override suspend fun emptyFolder(folder: Folder): Boolean {
         state.update { l -> l.filter { it.folder != folder } }

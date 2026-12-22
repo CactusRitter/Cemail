@@ -34,11 +34,16 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val ok = due.map { account ->
             app.mailRepositoryFor(account.id).refresh(quick = true).also { done -> if (done) app.settings.setLastBackgroundCheck(account.id, now) }
         }.all { it }
-        AppLog.i("worker", "background check ${if (ok) "ok" else "failed, will retry"}")
-        return if (ok) Result.success() else Result.retry()
+        app.tidyNotifications() // read on another device meanwhile
+        val again = !ok && runAttemptCount < RETRIES
+        AppLog.i("worker", "background check ${if (ok) "ok" else if (again) "failed, will retry" else "failed"}")
+        // The network is often only just coming up, so it is worth asking again soon, but not for ever: Android makes each
+        // wait twice as long (up to 5 hours), and an account that needs signing in again held back all the others.
+        return if (again) Result.retry() else Result.success()
     }
 
     companion object {
+        private const val RETRIES = 2
         private const val NAME = "background-sync"
         /** The worker wakes a little early or late: an account due within this margin is checked now. */
         private const val SLACK_MILLIS = 2 * 60_000L

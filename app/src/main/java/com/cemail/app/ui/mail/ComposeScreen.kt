@@ -194,12 +194,13 @@ fun ComposeScreen(
         snapshotFlow { rich.annotatedString }.collect {
             val html = rich.toMailHtml()
             vm.editDraft { d -> d.copy(body = rich.toPlainText(), html = html) }
+            vm.editorReady()
         }
     }
     // A reopened draft that answers a message: its original is quoted again from the phone (or the server).
-    LaunchedEffect(draft.quotePending, draft.replyToId) {
+    LaunchedEffect(draft.quotePending, draft.quoteMark) {
         if (!draft.quotePending) return@LaunchedEffect
-        val original = draft.replyToId?.let { vm.full(it) }
+        val original = draft.quoteMark?.let { vm.quoted(it) }
         if (original == null) {
             vm.editDraft { d -> d.copy(quotePending = false, quoteMissing = true) }
             return@LaunchedEffect

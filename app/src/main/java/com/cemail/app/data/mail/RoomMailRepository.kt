@@ -6,6 +6,7 @@ import com.cemail.app.data.db.MessageDao
 import com.cemail.app.data.db.MessageEntity
 import com.cemail.app.data.db.KeptMessage
 import com.cemail.app.data.db.MutedThread
+import com.cemail.app.data.db.PendingChange
 import com.cemail.app.data.gmail.GmailApi
 import com.cemail.app.data.gmail.GmailHttpException
 import com.cemail.app.data.gmail.GmailMessage
@@ -17,6 +18,8 @@ import com.ce.kit.log.AppLog
 import com.cemail.app.data.gmail.AttachmentFinder
 import com.cemail.app.data.gmail.AttachmentInfo
 import com.cemail.app.data.gmail.ReplyInfo
+import com.cemail.app.data.gmail.draftRecipients
+import com.cemail.app.data.auth.signInRejected
 import java.util.Base64
 import kotlinx.coroutines.withContext
 import com.cemail.app.data.gmail.ParsedMessage
@@ -31,9 +34,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -67,10 +70,17 @@ class RoomMailRepository(
     private val senderName: () -> String? = { null },
     /** How many messages the automatic sync keeps (Settings → Synced messages); 0 = the usual amount. */
     private val windowSize: () -> Int = { 0 },
+    /** Tells the user about a message that could not be sent. */
+    private val onSendProblem: (accountId: String, mail: Mail, problem: SendProblem) -> Unit = { _, _, _ -> },
+    /** Called after each sync: whether the server rejected the saved sign-in. */
+    private val onSignIn: (accountId: String, rejected: Boolean) -> Unit = { _, _ -> },
 ) : MailRepository {
-    override val mails: StateFlow<List<Mail>> = dao.observe(accountId)
+    /** null until they are read from the database (the app has just started). */
+    private val rows: StateFlow<List<Mail>?> = dao.observe(accountId)
         .map { list -> list.map { it.toMail() } }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+        .stateIn(scope, SharingStarted.Eagerly, null)
+    override val mails: Flow<List<Mail>> = rows.map { it.orEmpty() }
+    override suspend fun loaded(): List<Mail> = rows.filterNotNull().first()
 
     override suspend fun userLabels(accountId: String): List<Label> =
         if (accountId == this.accountId) labels.first() else emptyList()
@@ -167,47 +177,52 @@ class RoomMailRepository(
     private val _syncing = MutableStateFlow(false)
     override val syncing: StateFlow<Boolean> = _syncing
 
-    override fun snapshot(ids: Set<Long>) = mails.value.filter { it.id in ids }
+    override fun snapshot(ids: Set<Long>) = rows.value.orEmpty().filter { it.id in ids }
 
-    override fun update(ids: Set<Long>, transform: (Mail) -> Mail) {
-        val changes = snapshot(ids).map { it to transform(it) }
-        write(changes)
+    /** Right after a cold start (a notification's button) the messages are not read yet: the change waits for them. */
+    private fun whenLoaded(change: () -> Unit) {
+        if (rows.value != null) change() else scope.launch { loaded(); change() }
+    }
+
+    override fun update(ids: Set<Long>, transform: (Mail) -> Mail) = whenLoaded {
+        write(snapshot(ids).map { it to transform(it) })
     }
 
     override fun restore(previous: List<Mail>) {
-        val current = mails.value.associateBy { it.id }
-        AppLog.i("undo", "...${accountId.takeLast(4)} restore: ${previous.count { it.id in current }} of ${previous.size} found now")
-        write(previous.mapNotNull { old -> current[old.id]?.let { it to old } })
+        scope.launch(Dispatchers.IO) {
+            val changes = dao.sinceThen(accountId, previous)
+            AppLog.i("undo", "...${accountId.takeLast(4)} restore: ${changes.size} of ${previous.size} found now")
+            write(changes)
+        }
     }
 
     // Messages the user just changed here. The server copy is about to catch up, so a sync that read it a moment ago (the
     // push that our own change triggers, for instance) must not put the old state back over an Undo.
     private val touchedUntil = java.util.concurrent.ConcurrentHashMap<Long, Long>()
     private val inFlight = java.util.concurrent.ConcurrentHashMap<Long, Int>()
-    private val modifyLock = kotlinx.coroutines.sync.Mutex()
     private fun touched(localId: Long) = (touchedUntil[localId] ?: 0L) > System.currentTimeMillis()
 
-    private fun write(changes: List<Pair<Mail, Mail>>) {
+    /** The user's changes on their way to Gmail; the ones made without a connection wait for the next sync. */
+    private val changes = ChangeQueue(dao, accountId) { change ->
+        api.modify(change.remoteId, change.addLabels.split(" ").filter { it.isNotEmpty() }, change.removeLabels.split(" ").filter { it.isNotEmpty() })
+        change.remoteId
+    }
+
+    private fun write(edits: List<Pair<Mail, Mail>>) {
         // Marked at once, before the coroutine starts, so a sync that is already running sees it too.
-        for ((_, after) in changes) {
+        for ((_, after) in edits) {
             inFlight.merge(after.id, 1) { a, b -> a + b }
             touchedUntil[after.id] = Long.MAX_VALUE
         }
         scope.launch(Dispatchers.IO) {
-            for ((before, after) in changes) {
-                try {
-                    // Only the flags are written, so the (possibly huge) texts are never loaded here.
-                    dao.updateFlags(after.id, after.folder.name, after.read, after.starred, after.pinned, after.snoozedUntil)
-                    if (after.labelIds != before.labelIds) dao.updateLabelIds(after.id, after.labelIds.sorted().joinToString(" "))
-                    val remote = dao.remoteIdOf(after.id)
-                    val (add, remove) = LabelDiff.between(before, after)
-                    if (remote != null && (add.isNotEmpty() || remove.isNotEmpty())) {
-                        // One at a time and in order, so an Undo reaches Gmail after the change it undoes.
-                        modifyLock.withLock {
-                            try { api.modify(remote, add, remove) } catch (_: Exception) { /* next sync puts the server state back */ }
-                        }
-                    }
-                } finally {
+            try {
+                // All of them on the phone first (and noted for the server), so nothing depends on the connection.
+                for ((before, after) in edits) {
+                    dao.applyChange(after.id, changeOf(accountId, dao.remoteIdOf(after.id), before, after, System.currentTimeMillis())) { it.edited(before, after) }
+                }
+                for ((_, after) in edits) if (!changes.send(after.id)) break
+            } finally {
+                for ((_, after) in edits) {
                     val left = inFlight.merge(after.id, -1) { a, b -> a + b } ?: 0
                     if (left <= 0) {
                         inFlight.remove(after.id)
@@ -222,15 +237,22 @@ class RoomMailRepository(
         scope.launch(Dispatchers.IO) { dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0)) }
     }
 
-    override fun saveDraft(mail: Mail, replacing: Long?) {
+    override suspend fun saveDraft(mail: Mail, replacing: Long?): Unit = withContext(Dispatchers.IO) {
+        val before = replacing?.let { dao.remoteIdOf(it, accountId) }
+        val localId = dao.replaceDraft(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name), replacing)
+        // Its files stay on the phone until Gmail has them.
+        Outbox.save(localId, mail.outgoing, emptyList())
+        replacing?.let(Outbox::delete)
         scope.launch(Dispatchers.IO) {
-            val before = replacing?.let { dao.remoteIdOf(it, accountId) }
-            replacing?.let { dao.delete(it) }
-            val localId = dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name))
             try {
                 // The same draft on Gmail is updated (not a new one each time), so there is only ever one copy.
                 val remote = api.saveDraft(mimeOf(mail), mail.threadId, before) ?: return@launch
-                dao.linkDraft(localId, accountId, remote)
+                if (dao.linkDraft(localId, accountId, remote)) {
+                    Outbox.delete(localId)
+                } else {
+                    // Sent, thrown away or saved again in the meantime: this copy is one too many.
+                    api.deleteDraft(remote)
+                }
                 AppLog.i("draft", "saved on the server${if (before != null) " (updated)" else ""}")
             } catch (e: Exception) {
                 AppLog.e("draft", "could not save on the server, kept on the phone", e)
@@ -242,8 +264,10 @@ class RoomMailRepository(
 
     override fun discardDraft(id: Long) {
         scope.launch(Dispatchers.IO) {
+            if (!dao.owns(id, accountId)) return@launch
             val remote = dao.remoteIdOf(id, accountId)
             dao.delete(id)
+            Outbox.delete(id)
             if (remote != null) {
                 runCatching { api.deleteDraft(remote) }
                     .recoverCatching { kotlinx.coroutines.delay(3_000); api.deleteDraft(remote) }
@@ -257,35 +281,27 @@ class RoomMailRepository(
         mail.inReplyTo, mail.references, mail.outgoingImages, from = MimeBuilder.fromHeader(senderName(), selfEmail()),
     )
 
-    override fun send(mail: Mail) {
-        scope.launch(Dispatchers.IO) {
-            val localId = dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.SENT.name))
-            try {
-                api.send(MimeBuilder.build(
+    /** The Gmail way of sending. */
+    private val post = OutboxPost(
+        load = ::full,
+        transmit = { mail, messageId ->
+            api.send(
+                MimeBuilder.build(
                     mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
                     mail.inReplyTo, mail.references, mail.outgoingImages, from = MimeBuilder.fromHeader(senderName(), selfEmail()),
-                ), mail.threadId)
-                AppLog.i("send", "sent, ${mail.outgoing.size} attachment(s)")
-                dao.delete(localId) // the real copy arrives with the next sync
-                refresh()
-            } catch (e: Exception) {
-                AppLog.e("send", "could not send, kept as a draft", e)
-                // Keep it as a draft so the text is not lost.
-                dao.updateFolder(localId, Folder.DRAFTS.name)
+                    messageId = messageId,
+                ),
+                mail.threadId,
+            )
+        },
+        // Gmail lists what it has sent at once (this is not a search): if it is not among the newest, it did not go out.
+        wasSent = { messageId ->
+            api.listLabelMessageIds("SENT", SENT_LOOKBACK).any { id ->
+                messageId in api.getHeaders(id, listOf("Message-ID", MimeBuilder.SEND_HEADER)).values.map { it.trim() }
             }
-        }
-    }
-
-    /** The Gmail way of sending, shared by a normal send and by the Outbox. */
-    private suspend fun transmit(mail: Mail) {
-        api.send(
-            MimeBuilder.build(
-                mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
-                mail.inReplyTo, mail.references, mail.outgoingImages, from = MimeBuilder.fromHeader(senderName(), selfEmail()),
-            ),
-            mail.threadId,
-        )
-    }
+        },
+        onProblem = { mail, problem -> onSendProblem(accountId, mail, problem) },
+    )
 
     override suspend fun isMuted(id: Long): Boolean = withContext(Dispatchers.IO) {
         val thread = dao.threadIdOf(id) ?: return@withContext false
@@ -298,7 +314,7 @@ class RoomMailRepository(
             if (muted) {
                 dao.mute(MutedThread(accountId, thread))
                 // What is already in the Inbox goes to the archive now.
-                write(mails.value.filter { it.accountId == accountId && it.threadId == thread && it.folder == Folder.INBOX }
+                write(rows.value.orEmpty().filter { it.accountId == accountId && it.threadId == thread && it.folder == Folder.INBOX }
                     .map { it to it.copy(folder = Folder.ARCHIVE, read = true) })
             } else {
                 dao.unmute(accountId, thread)
@@ -310,7 +326,11 @@ class RoomMailRepository(
     private suspend fun applyMute(entity: MessageEntity): MessageEntity {
         val thread = entity.threadId ?: return entity
         if (entity.folder != Folder.INBOX.name || dao.mutedCount(accountId, thread) == 0) return entity
-        try { api.modify(entity.remoteId!!, emptyList(), listOf("INBOX", "UNREAD")) } catch (_: Exception) { /* next sync corrects it */ }
+        try {
+            api.modify(entity.remoteId!!, emptyList(), listOf("INBOX", "UNREAD"))
+        } catch (_: Exception) {
+            dao.enqueue(PendingChange(accountId, entity.remoteId!!, removeLabels = "INBOX UNREAD", changedAt = System.currentTimeMillis())) // the next sync tries again
+        }
         return entity.copy(folder = Folder.ARCHIVE.name, read = true)
     }
 
@@ -337,17 +357,19 @@ class RoomMailRepository(
 
     override suspend fun schedule(mail: Mail, at: Long): Long = withContext(Dispatchers.IO) { dao.scheduleOutbox(accountId, mail, at) }
 
-    override fun cancelScheduled(id: Long) {
-        scope.launch(Dispatchers.IO) { dao.cancelOutbox(id) }
-    }
+    override suspend fun takeBack(id: Long): Boolean = withContext(Dispatchers.IO) { dao.takeBackFromOutbox(id, accountId) }
 
     override suspend fun deliver(id: Long): Boolean = withContext(Dispatchers.IO) {
-        deliverOutbox(dao, accountId, id, ::transmit).also { if (it) refresh() }
+        deliverOutbox(dao, accountId, id, post).also { if (it) refresh() }
     }
 
     override fun nextId() = 0L
     override fun remove(id: Long) {
-        scope.launch(Dispatchers.IO) { dao.delete(id) }
+        scope.launch(Dispatchers.IO) {
+            if (!dao.owns(id, accountId)) return@launch
+            dao.delete(id)
+            Outbox.delete(id)
+        }
     }
 
     override suspend fun refresh(quick: Boolean): Boolean {
@@ -356,11 +378,14 @@ class RoomMailRepository(
         // when the accounts shown change) must not cancel a sync that the next screen counts on.
         return scope.async(Dispatchers.IO) {
             try {
+                changes.flush()
                 sync(quick)
+                onSignIn(accountId, false)
                 true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (signInRejected(e)) onSignIn(accountId, true)
                 AppLog.e("sync", "...${accountId.takeLast(4)} ${if (quick) "quick" else "full"} sync failed", e)
                 false
             } finally {
@@ -440,7 +465,8 @@ class RoomMailRepository(
     }
 
     override suspend fun attachmentsOrNull(id: Long): List<AttachmentInfo>? = withContext(Dispatchers.IO) {
-        val remote = dao.remoteIdOf(id, accountId) ?: return@withContext emptyList()
+        // Only on this phone: there is nowhere to ask for them, which is not the same as having none.
+        val remote = dao.remoteIdOf(id, accountId) ?: return@withContext if (dao.owns(id, accountId)) null else emptyList()
         try {
             AttachmentFinder.find(api.getMessage(remote))
         } catch (e: Exception) {
@@ -452,16 +478,13 @@ class RoomMailRepository(
     override suspend fun attachmentFile(id: Long, attachment: AttachmentInfo): File? = withContext(Dispatchers.IO) {
         val remote = dao.remoteIdOf(id, accountId) ?: return@withContext null
         try {
-            val dir = File(attachmentsDir, remote.filter { it.isLetterOrDigit() }).apply { mkdirs() }
-            val file = File(dir, AttachmentFinder.safeFileName(attachment.filename))
-            if (file.exists() && file.length() > 0) return@withContext file
-            // Gmail may hand out a new attachment id each time the message is read: look it up again.
-            val fresh = AttachmentFinder.find(api.getMessage(remote))
-                .firstOrNull { it.filename == attachment.filename && it.size == attachment.size }
-                ?: return@withContext null
-            file.writeBytes(api.getAttachment(remote, fresh.attachmentId))
-            AppLog.i("attach", "downloaded one file (${file.length()} bytes)")
-            file
+            AttachmentCache.file(File(attachmentsDir, remote.filter { it.isLetterOrDigit() }), attachment) {
+                // Gmail may hand out a new attachment id each time the message is read: look it up again, by its place in the
+                // message (two files can have the same name).
+                AttachmentFinder.find(api.getMessage(remote))
+                    .firstOrNull { it.position == attachment.position && it.filename == attachment.filename && it.size == attachment.size }
+                    ?.let { api.getAttachment(remote, it.attachmentId) }
+            }
         } catch (e: Exception) {
             AppLog.e("attach", "download failed", e)
             null
@@ -541,17 +564,17 @@ class RoomMailRepository(
      */
     private suspend fun sync(quick: Boolean) {
         val start = marks.historyId()
-        val fullDue = System.currentTimeMillis() - marks.lastFullMillis() > FULL_EVERY_MILLIS
-        if (start != null && !fullDue) {
+        // Always first, also when a full listing is due: new mail is announced now and not after comparing everything.
+        if (start != null) {
             try {
                 delta(start, quick)
-                return
+                if (System.currentTimeMillis() - marks.lastFullMillis() <= FULL_EVERY_MILLIS) return
             } catch (e: GmailHttpException) {
                 if (e.code != 404) throw e
                 AppLog.i("sync", "...${accountId.takeLast(4)} history too old, full sync")
             }
         }
-        fullSync(quick)
+        fullSync()
     }
 
     /** Only what changed since [startId] (Gmail's history): a couple of requests when nothing happened. */
@@ -680,6 +703,8 @@ class RoomMailRepository(
             try { saveInlineImages(id, message) } catch (_: Exception) { /* retried when the message is opened */ }
         }
         if (old == null) {
+            // Saved here meanwhile (a draft that was on its way to Gmail when this started): that one stays.
+            if (dao.localIdOf(accountId, id) != null) return
             // The new row's id is what the notification (and its buttons) points at.
             val localId = dao.insert(entity)
             if (!entity.read && entity.folder == Folder.INBOX.name && entity.timeMillis > System.currentTimeMillis() - RECENT_MILLIS) {
@@ -692,9 +717,9 @@ class RoomMailRepository(
 
     /** Puts the labels the server has on the cached copy (and drops it if it became spam). */
     private suspend fun applyLabels(old: MessageEntity, labels: Set<String>) {
-        if (touched(old.localId)) {
+        if (touched(old.localId) || dao.pendingOf(accountId, old.remoteId!!) != null) {
             AppLog.i("sync", "...${accountId.takeLast(4)} label change left alone: the message was changed here a moment ago")
-            return // changed here a moment ago: what the server says may be older than that
+            return // changed here a moment ago (or not sent yet): what the server says may be older than that
         }
         val state = LabelDiff.stateOf(labels)
         val joined = labels.sorted().joinToString(" ")
@@ -702,15 +727,17 @@ class RoomMailRepository(
             dao.updateState(old.localId, state.folder.name, state.read, state.starred, joined)
             // No subject or sender: only where it moved and which flags changed.
             AppLog.i("sync", "...${accountId.takeLast(4)} label change applied: ${old.folder}→${state.folder.name}, read ${old.read}→${state.read}, starred ${old.starred}→${state.starred}")
-        } else {
-            AppLog.i("sync", "...${accountId.takeLast(4)} label change: nothing differs from the copy on the phone (${state.folder.name})")
         }
     }
 
-    private suspend fun fullSync(quick: Boolean) {
+    /**
+     * Lists the mailbox and compares every message with the copy on the phone. It is never cut down to the new messages,
+     * whoever asked for it: it counts as the complete one, and it is what corrects a change that was missed.
+     */
+    private suspend fun fullSync() {
         // Taken before listing: anything that changes meanwhile shows up in the next delta.
         val historyAtStart = try { api.currentHistoryId() } catch (_: Exception) { null }
-        if (!quick) syncLabels()
+        syncLabels()
         // The newest messages, and the newest spam apart so that a flood of spam never pushes real mail out of the window.
         val remoteIds = (api.listMessageIds(QUERY, windowSize().takeIf { it > 0 } ?: LIMIT) + api.listMessageIds("in:spam", SPAM_LIMIT)).distinct()
         val cached = dao.remoteOnes(accountId).associateBy { it.remoteId!! }
@@ -731,6 +758,7 @@ class RoomMailRepository(
                                 try { saveInlineImages(id, message) } catch (_: Exception) { /* retried when the message is opened */ }
                             }
                             if (old == null) {
+                                if (dao.localIdOf(accountId, id) != null) return@withPermit // saved here meanwhile (see ingest)
                                 val localId = dao.insert(entity)
                                 if (!entity.read && entity.folder == Folder.INBOX.name && entity.timeMillis > System.currentTimeMillis() - RECENT_MILLIS) {
                                     arrived.add(entity.copy(localId = localId)) // not an old message that only now fell inside the synced window
@@ -738,7 +766,7 @@ class RoomMailRepository(
                             } else {
                                 dao.update(entity.copy(localId = old.localId, pinned = old.pinned, snoozedUntil = old.snoozedUntil))
                             }
-                        } else if (!quick && !touched(old.localId)) {
+                        } else if (!touched(old.localId) && dao.pendingOf(accountId, id) == null) {
                             val labels = api.getLabels(id).toSet()
                             val state = LabelDiff.stateOf(labels)
                             val joined = labels.sorted().joinToString(" ")
@@ -752,42 +780,40 @@ class RoomMailRepository(
                 }
             }.awaitAll()
         }
-        // Messages of labels fetched by hand stay although they are older than the window (Gmail's history still
-        // removes them if they are deleted).
+        // Messages fetched by hand, the ones of their labels and those the user marked (pinned, snoozed) stay although they
+        // are older than the window (Gmail's history still removes them if they are deleted).
         val kept = dao.keptIds(accountId).toHashSet()
         // Those kept messages lie outside the window just listed, so only Gmail's history ever told the phone about them:
         // if one change was missed (a too old history, a message changed here at the time), a message trashed on the web
-        // stayed in the Inbox for good. A full sync looks at their labels again (a few at a time).
-        if (!quick) {
-            val outside = cached.filter { (id, entity) -> id !in remoteIds && (id in kept || entity.inManualLabel()) }
-            var fixed = 0
-            for ((id, old) in outside.entries.take(OUTSIDE_CHECK_LIMIT)) {
-                try {
-                    val before = old.folder
-                    applyLabels(old, api.getLabels(id).toSet())
-                    if (dao.light(old.localId)?.folder != before) fixed++
-                } catch (e: GmailHttpException) {
-                    if (e.code != 404) throw e
-                    dao.deleteAll(accountId, listOf(old.localId)) // deleted for good on the server
-                    fixed++
-                }
+        // stayed in the Inbox for good. Each full sync looks at the labels of a few of them, taking turns.
+        val outside = unlisted(cached.values, remoteIds.toHashSet()) { it.remoteId in kept || it.inManualLabel() }
+        val batch = nextBatch(outside.toCheck.mapNotNull { it.remoteId }, marks.get(OUTSIDE_MARK), OUTSIDE_CHECK_LIMIT)
+        var fixed = 0
+        for (id in batch) {
+            val old = cached.getValue(id)
+            try {
+                applyLabels(old, api.getLabels(id).toSet())
+                if (dao.light(old.localId)?.folder != old.folder) fixed++
+            } catch (e: GmailHttpException) {
+                if (e.code != 404) throw e
+                dao.deleteAll(accountId, listOf(old.localId)) // deleted for good on the server
+                fixed++
             }
-            if (outside.isNotEmpty()) AppLog.i("sync", "...${accountId.takeLast(4)} kept messages checked: ${minOf(outside.size, OUTSIDE_CHECK_LIMIT)} of ${outside.size}, $fixed changed")
         }
-        val gone = cached.filterKeys { it !in remoteIds && it !in kept }.values.filterNot { it.inManualLabel() }.map { it.localId }
+        batch.lastOrNull()?.let { marks.put(OUTSIDE_MARK, it) }
+        if (batch.isNotEmpty()) AppLog.i("sync", "...${accountId.takeLast(4)} kept messages checked: ${batch.size} of ${outside.toCheck.size}, $fixed changed")
+        val gone = outside.gone.map { it.localId }
         gone.chunked(500).forEach { dao.deleteAll(accountId, it) }
         if (historyAtStart != null) marks.save(historyAtStart, fullToo = true)
-        AppLog.i("sync", "...${accountId.takeLast(4)} ${if (quick) "quick" else "full"} ok:${remoteIds.size} listed, ${cached.size} cached, ${arrived.size} new unread, ${gone.size} removed")
+        AppLog.i("sync", "...${accountId.takeLast(4)} full ok:${remoteIds.size} listed, ${cached.size} cached, ${arrived.size} new unread, ${gone.size} removed")
         // The first sync of an account brings in its whole history: that is not "new mail".
         if (cached.isNotEmpty() && arrived.isNotEmpty()) {
             onNewMail(accountId, arrived.sortedByDescending { it.timeMillis }.map { it.toMail() })
         }
-        if (!quick) {
-            // Messages saved by an older version may still lack their embedded pictures: fetch them in the background.
-            scope.launch(Dispatchers.IO) {
-                dao.remoteIdsWithInlineImages(accountId)
-                    .forEach { try { saveInlineImages(it, null) } catch (_: Exception) { /* next time */ } }
-            }
+        // Messages saved by an older version may still lack their embedded pictures: fetch them in the background.
+        scope.launch(Dispatchers.IO) {
+            dao.remoteIdsWithInlineImages(accountId)
+                .forEach { try { saveInlineImages(it, null) } catch (_: Exception) { /* next time */ } }
         }
     }
 
@@ -816,6 +842,10 @@ class RoomMailRepository(
         /** A real listing at least this often, so messages that fell out of the window or were missed are corrected. */
         const val FULL_EVERY_MILLIS = 6L * 60 * 60 * 1000
         const val OUTSIDE_CHECK_LIMIT = 150
+        /** The last message outside the window that was checked, in [SyncMarks]: the next full sync goes on from there. */
+        const val OUTSIDE_MARK = "outsideChecked"
+        /** How many of the newest sent messages are looked through for one that may have gone out. */
+        const val SENT_LOOKBACK = 25
 
         /** Renamed whenever the way embedded pictures are found changes, so they are fetched again. */
         const val INLINE_INDEX = "index.v2"
@@ -848,9 +878,13 @@ internal fun Mail.toEntity(accountId: String, remoteId: String?) = MessageEntity
 
 private fun ParsedMessage.toEntity(accountId: String, remoteId: String): MessageEntity {
     val state = LabelDiff.stateOf(labels)
+    val draft = state.folder == Folder.DRAFTS
     return MessageEntity(
         accountId = accountId, remoteId = remoteId, folder = state.folder.name,
-        senderName = fromName, senderEmail = fromEmail, subject = subject, body = body, timeMillis = timeMillis,
+        // A draft shows (and is edited with) the people it is for, not the user's own name.
+        senderName = if (draft) draftRecipients(to) else fromName,
+        cc = if (draft) draftRecipients(cc) else "", bcc = if (draft) draftRecipients(bcc) else "", replyRefs = if (draft) replyRefs else "",
+        senderEmail = fromEmail, subject = subject, body = body, timeMillis = timeMillis,
         read = state.read, starred = state.starred, pinned = false, snoozedUntil = null, hasAttachment = hasAttachment,
         labelIds = labels.sorted().joinToString(" "), bodyHtml = html, threadId = threadId,
     )

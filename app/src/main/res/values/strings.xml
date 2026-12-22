@@ -79,7 +79,7 @@
     <string name="action_undo">Undo</string>
     <string name="done_archived">Archived</string>
     <string name="done_trashed">Moved to trash</string>
-    <string name="done_sent">Message sent</string>
+    <string name="done_sending">Sending message</string>
     <string name="done_draft_saved">Draft saved</string>
 
     <!-- Snooze -->
@@ -270,7 +270,7 @@
     <string name="eml_failed">Could not download the message. Check your connection.</string>
     <string name="compose_signature_remove">Leave out the signature</string>
     <string name="compose_quote_remove">Leave out the quoted message</string>
-    <string name="compose_quote_gone">The message you are replying to no longer exists.</string>
+    <string name="compose_quote_gone">The message you are replying to was not found on this device, so it is not quoted.</string>
     <string name="settings_signature_import">Import from a message (.eml) or .html file</string>
     <string name="settings_signature_remove">Remove</string>
     <string name="settings_signature_import_failed">No signature could be read from that file.</string>
@@ -471,4 +471,18 @@
         <item quantity="other">%1$d more events in this invitation</item>
     </plurals>
     <string name="invite_from_text">Found in the text</string>
+
+    <!-- Messages that are only on this phone, and accounts that stopped working -->
+    <string name="undo_send_late">Too late to undo: the message is already on its way.</string>
+    <string name="outbox_sending">This message is being sent right now.</string>
+    <string name="draft_not_ready">This draft is being downloaded again. Open it in a moment.</string>
+    <string name="compose_recovered">This is the message you were writing.</string>
+    <string name="notif_problems_name">Problems</string>
+    <string name="notif_problems_body">Messages that could not be sent and accounts you need to sign in to again.</string>
+    <string name="send_failed_title">Message not sent</string>
+    <string name="send_failed_body">“%1$s” could not be sent. It is in Drafts.</string>
+    <string name="send_unsure_title">The message may not have been sent</string>
+    <string name="send_unsure_body">The connection was lost while sending “%1$s”. It is in Drafts: check Sent before sending it again.</string>
+    <string name="sign_in_again_title">Sign in to %1$s again</string>
+    <string name="sign_in_again_body">Its server no longer accepts the saved sign-in, so its mail does not arrive. Add the account again in Settings, Accounts: nothing on this device is lost.</string>
 </resources>

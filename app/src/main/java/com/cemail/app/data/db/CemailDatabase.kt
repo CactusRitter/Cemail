@@ -19,6 +19,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.cemail.app.data.mail.mergedWith
 import kotlinx.coroutines.flow.Flow
 
 /** A signed-in account. [id] is stable: Google's subject id, "ms:" + Microsoft's object id, or "imap:" + the address. */
@@ -75,6 +76,39 @@ References". */
 @Entity(tableName = "messages_fts")
 data class MessageFts(val subject: String, val body: String, val senderName: String, val senderEmail: String)
 
+/**
+ * A change the user made to a message (read, starred, moved, labels) that the server has not taken yet. It is written
+ * together with the change itself and goes away once the server has it, so nothing done without a connection is lost.
+ * One row per message: a later change is joined to the one that was waiting (see `mergedWith`).
+ */
+@Entity(tableName = "pending_changes", primaryKeys = ["accountId", "remoteId"])
+data class PendingChange(
+    val accountId: String,
+    val remoteId: String,
+    /** Gmail: the label ids to put on and to take off, joined with spaces. */
+    val addLabels: String = "",
+    val removeLabels: String = "",
+    /** Outlook and IMAP, that have no labels: how the message has to end up (null = that part did not change). */
+    val read: Boolean? = null,
+    val starred: Boolean? = null,
+    val folder: String? = null,
+    /** When it was made. Also tells a change apart from a later one that was joined to it while it was being sent. */
+    val changedAt: Long,
+)
+
+/**
+ * How the sending of a message of the Outbox is going. [startedAt] is set just before the message leaves and only taken
+ * away when it surely did not: if it is still there, nobody knows whether the message went out, and the server has to
+ * be asked (by [messageId], the same one in every attempt) before it is ever sent again.
+ */
+@Entity(tableName = "send_states")
+data class SendState(
+    @PrimaryKey val localId: Long,
+    val messageId: String,
+    val firstTryAt: Long? = null,
+    val startedAt: Long? = null,
+)
+
 @Dao
 interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY addedAtMillis")
@@ -94,7 +128,7 @@ interface AccountDao {
 interface MessageDao {
     /**
      * The list: every column except the HTML, with the text cut to the start (drafts keep it whole, they are
-     * edited from here). Android reads query results through a 2 MB window, so one huge newsletter in a
+     * edited from here; a message of the Outbox is read whole when it is opened). Android reads query results through a 2 MB window, so one huge newsletter in a
      * `SELECT *` made the whole list fail ("Couldn't read row 14"). The full message comes from [get].
      */
     @Query(
@@ -117,6 +151,9 @@ interface MessageDao {
             "FROM messages WHERE accountId = :accountId AND remoteId IS NOT NULL",
     )
     suspend fun remoteOnes(accountId: String): List<MessageEntity>
+
+    /** true if the message is one of this account's (several accounts may be asked about the same one). */
+    suspend fun owns(localId: Long, accountId: String): Boolean = light(localId)?.accountId == accountId
 
     /** One message without its texts (see [bodyChunk] and [htmlChunk] for those). */
     @Query(
@@ -153,6 +190,16 @@ interface MessageDao {
     /** Puts back the Cemail-only marks of one message from a backup; returns how many rows it found (0 = not here yet). */
     @Query("UPDATE messages SET pinned = :pinned, snoozedUntil = :snoozedUntil WHERE accountId = :accountId AND remoteId = :remoteId")
     suspend fun restoreMarks(accountId: String, remoteId: String, pinned: Boolean, snoozedUntil: Long?): Int
+
+    /** For the health report (see `Health`), like the two below. */
+    @Query("SELECT COUNT(*) FROM messages")
+    suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM messages WHERE folder = :folder")
+    suspend fun countIn(folder: String): Int
+
+    @Query("SELECT COUNT(*) FROM pending_changes")
+    suspend fun pendingCount(): Int
 
     /** Changes whenever the messages do (a sync brought, changed or removed some). */
     @Query("SELECT COUNT(*) FROM messages")
@@ -246,6 +293,14 @@ interface MessageDao {
     @Query("UPDATE messages SET snoozedUntil = NULL, read = 0, folder = 'INBOX' WHERE localId IN (:ids)")
     suspend fun wake(ids: List<Long>)
 
+    /** A message thrown away elsewhere while it was snoozed does not come back. */
+    @Query("UPDATE messages SET snoozedUntil = NULL WHERE snoozedUntil IS NOT NULL AND folder IN ('TRASH', 'SPAM')")
+    suspend fun forgetSnoozedInTrash()
+
+    /** Which of these messages are still unread in the Inbox (the others need no notification any more). */
+    @Query("SELECT localId FROM messages WHERE localId IN (:ids) AND read = 0 AND folder = 'INBOX'")
+    suspend fun stillNew(ids: List<Long>): List<Long>
+
     /** The earliest time a message of the Outbox has to go out (null if the Outbox is empty). */
     @Query("SELECT MIN(sendAt) FROM messages WHERE folder = 'OUTBOX' AND sendAt IS NOT NULL")
     fun nextSend(): Flow<Long?>
@@ -264,17 +319,151 @@ interface MessageDao {
     @Query("UPDATE messages SET sendAt = :at WHERE localId = :localId")
     suspend fun setSendAt(localId: Long, at: Long)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSendState(state: SendState)
+
+    @Query("SELECT * FROM send_states WHERE localId = :localId")
+    suspend fun sendState(localId: Long): SendState?
+
+    @Query("DELETE FROM send_states WHERE localId = :localId")
+    suspend fun forgetSendState(localId: Long)
+
+    @Query("DELETE FROM send_states WHERE localId NOT IN (SELECT localId FROM messages)")
+    suspend fun forgetSendStatesWithoutMessage()
+
+    /** Marks that the message is leaving now; 0 if it is no longer in the Outbox (the user took it back). */
+    @Query(
+        "UPDATE send_states SET startedAt = :now, firstTryAt = COALESCE(firstTryAt, :now) " +
+            "WHERE localId = :localId AND EXISTS (SELECT 1 FROM messages WHERE messages.localId = :localId AND folder = 'OUTBOX')",
+    )
+    suspend fun startSending(localId: Long, now: Long): Int
+
+    /** The attempt failed before the message left: it surely was not sent. */
+    @Query("UPDATE send_states SET startedAt = NULL WHERE localId = :localId")
+    suspend fun didNotLeave(localId: Long)
+
+    /** The server has the message: the waiting copy goes (the real one arrives with the next sync). */
+    @androidx.room.Transaction
+    suspend fun finishSending(localId: Long) {
+        delete(localId)
+        forgetSendState(localId)
+    }
+
+    /** Takes a message out of the Outbox; false if it is already on its way (or gone), so it cannot be taken back. */
+    @androidx.room.Transaction
+    suspend fun takeBack(localId: Long, accountId: String): Boolean {
+        val row = light(localId)
+        if (row == null || row.accountId != accountId || row.folder != "OUTBOX" || sendState(localId)?.startedAt != null) return false
+        finishSending(localId)
+        return true
+    }
+
+    @Query("UPDATE messages SET folder = 'DRAFTS', sendAt = NULL WHERE localId = :localId")
+    suspend fun moveToDrafts(localId: Long)
+
+    /** A message that could not be sent goes back to Drafts, with everything it had. */
+    @androidx.room.Transaction
+    suspend fun backToDrafts(localId: Long) {
+        moveToDrafts(localId)
+        forgetSendState(localId)
+    }
+
+    /**
+     * Messages left half way by a process that ended: put in Sent before the server had them (as it was done up to
+     * 3.3.0), or saved in the Outbox without a time yet.
+     */
+    @Query("SELECT localId FROM messages WHERE remoteId IS NULL AND (folder = 'SENT' OR (folder = 'OUTBOX' AND sendAt IS NULL))")
+    suspend fun leftHalfWay(): List<Long>
+
+    /** The messages that may have files of their own on the phone (see `Outbox`). */
+    @Query("SELECT localId FROM messages WHERE folder IN ('OUTBOX', 'DRAFTS')")
+    suspend fun unsentIds(): List<Long>
+
     @Query("UPDATE messages SET labelIds = :labelIds WHERE localId = :localId")
     suspend fun updateLabelIds(localId: Long, labelIds: String)
 
     @Query("UPDATE messages SET folder = :folder WHERE localId = :localId")
     suspend fun updateFolder(localId: Long, folder: String)
 
-    /** Links a draft saved on the phone to its copy on the server; a copy of it the sync brought in first is dropped. */
+    /**
+     * Links a draft saved on the phone to its copy on the server; a copy of it the sync brought in first is dropped.
+     * False (and nothing done) if the draft is no longer on the phone.
+     */
     @androidx.room.Transaction
-    suspend fun linkDraft(localId: Long, accountId: String, remoteId: String) {
+    suspend fun linkDraft(localId: Long, accountId: String, remoteId: String): Boolean {
+        if (light(localId) == null) return false
         deleteByRemote(accountId, remoteId, keep = localId)
         setRemoteId(localId, remoteId)
+        return true
+    }
+
+    /** Saves a draft in place of [replacing]: never a moment without one of the two. */
+    @androidx.room.Transaction
+    suspend fun replaceDraft(draft: MessageEntity, replacing: Long?): Long {
+        val localId = insert(draft)
+        replacing?.let { delete(it) }
+        return localId
+    }
+
+    /**
+     * The server gave a message a new id (Outlook and IMAP do when it changes folder): the copy on the phone, and what is
+     * noted about it, follow it. Otherwise the next change (an Undo) would go to a message that no longer exists.
+     */
+    @androidx.room.Transaction
+    suspend fun relink(accountId: String, from: String, to: String) {
+        if (from == to) return
+        localIdOf(accountId, from)?.let { local ->
+            deleteByRemote(accountId, to, keep = local)
+            setRemoteId(local, to)
+        }
+        relinkKept(accountId, from, to)
+        relinkPending(accountId, from, to)
+    }
+
+    @Query("SELECT localId FROM messages WHERE accountId = :accountId AND remoteId = :remoteId")
+    suspend fun localIdOf(accountId: String, remoteId: String): Long?
+
+    @Query("UPDATE OR REPLACE kept_messages SET remoteId = :to WHERE accountId = :accountId AND remoteId = :from")
+    suspend fun relinkKept(accountId: String, from: String, to: String)
+
+    @Query("UPDATE OR REPLACE pending_changes SET remoteId = :to WHERE accountId = :accountId AND remoteId = :from")
+    suspend fun relinkPending(accountId: String, from: String, to: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun savePending(change: PendingChange)
+
+    @Query("SELECT * FROM pending_changes WHERE accountId = :accountId AND remoteId = :remoteId")
+    suspend fun pendingOf(accountId: String, remoteId: String): PendingChange?
+
+    /** The changes the server does not have yet, oldest first. */
+    @Query("SELECT * FROM pending_changes WHERE accountId = :accountId ORDER BY changedAt")
+    suspend fun pendingOfAccount(accountId: String): List<PendingChange>
+
+    /** The server has the change (or will never take it), unless a later one was joined to it meanwhile. */
+    @Query("DELETE FROM pending_changes WHERE accountId = :accountId AND remoteId = :remoteId AND changedAt = :changedAt")
+    suspend fun forgetPending(accountId: String, remoteId: String, changedAt: Long)
+
+    @Query("DELETE FROM pending_changes WHERE accountId = :accountId")
+    suspend fun forgetAllPending(accountId: String)
+
+    /** Notes a change for the server, joined to the one already waiting for the same message. */
+    @androidx.room.Transaction
+    suspend fun enqueue(change: PendingChange) {
+        savePending(pendingOf(change.accountId, change.remoteId)?.mergedWith(change) ?: change)
+    }
+
+    /**
+     * What the user did to a message ([edit]): written on the phone and noted for the server in one go. It is done on the
+     * message as it is now, not as the screen had it: two quick changes would undo each other.
+     */
+    @androidx.room.Transaction
+    suspend fun applyChange(localId: Long, change: PendingChange?, edit: (MessageEntity) -> MessageEntity) {
+        // Only the flags are written, so the (possibly huge) texts are never loaded here.
+        val row = light(localId) ?: return
+        val new = edit(row)
+        updateFlags(localId, new.folder, new.read, new.starred, new.pinned, new.snoozedUntil)
+        if (new.labelIds != row.labelIds) updateLabelIds(localId, new.labelIds)
+        if (change != null) enqueue(change)
     }
 
     @Query("DELETE FROM messages WHERE accountId = :accountId AND remoteId = :remoteId AND localId != :keep")
@@ -297,6 +486,10 @@ interface MessageDao {
 
     @Query("DELETE FROM messages WHERE accountId = :accountId AND localId IN (:localIds)")
     suspend fun deleteAll(accountId: String, localIds: List<Long>)
+
+    /** By the server's id, not the phone's: a message that got a new id while the sync was looking is not one of these. */
+    @Query("DELETE FROM messages WHERE accountId = :accountId AND remoteId IN (:remoteIds)")
+    suspend fun deleteRemotes(accountId: String, remoteIds: List<String>)
 
     /** Forgets the cached copies of a folder (the messages that exist on the server). */
     @Query("DELETE FROM messages WHERE accountId = :accountId AND folder = :folder AND remoteId IS NOT NULL")
@@ -356,8 +549,11 @@ interface LabelDao {
 }
 
 @Database(
-    entities = [AccountEntity::class, MessageEntity::class, LabelEntity::class, MessageFts::class, MutedThread::class, KeptMessage::class],
-    version = 11,
+    entities = [
+        AccountEntity::class, MessageEntity::class, LabelEntity::class, MessageFts::class, MutedThread::class, KeptMessage::class,
+        PendingChange::class, SendState::class,
+    ],
+    version = 12,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
@@ -368,7 +564,7 @@ abstract class CemailDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): CemailDatabase =
-            Room.databaseBuilder(context, CemailDatabase::class.java, "cemail.db").addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build()
+            Room.databaseBuilder(context, CemailDatabase::class.java, "cemail.db").addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build()
     }
 }
 
@@ -407,6 +603,31 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `kept_messages` (`accountId` TEXT NOT NULL, `remoteId` TEXT NOT NULL, PRIMARY KEY(`accountId`, `remoteId`))")
+    }
+}
+
+/** The statements Room generates for [PendingChange] and [SendState] (they are in schemas/12.json; a test compares them). */
+internal val TABLES_12 = listOf(
+    "CREATE TABLE IF NOT EXISTS `pending_changes` (`accountId` TEXT NOT NULL, `remoteId` TEXT NOT NULL, `addLabels` TEXT NOT NULL, " +
+        "`removeLabels` TEXT NOT NULL, `read` INTEGER, `starred` INTEGER, `folder` TEXT, `changedAt` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`accountId`, `remoteId`))",
+    "CREATE TABLE IF NOT EXISTS `send_states` (`localId` INTEGER NOT NULL, `messageId` TEXT NOT NULL, `firstTryAt` INTEGER, " +
+        "`startedAt` INTEGER, PRIMARY KEY(`localId`))",
+)
+
+/**
+ * The changes still to be sent and the state of each sending. Besides, the drafts that came from the server had the
+ * account's own name where the recipients go (and saving them again would have written that on the server): they are
+ * read again. Only those: a draft written on this phone has addresses there, and its text may be newer than the server's.
+ */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        TABLES_12.forEach(db::execSQL)
+        val fromServer = "folder = 'DRAFTS' AND remoteId IS NOT NULL AND senderName NOT LIKE '%@%' AND " +
+            "senderName = (SELECT displayName FROM accounts WHERE accounts.id = messages.accountId)"
+        // Gmail downloads again what has no HTML; the others only what is not on the phone.
+        db.execSQL("DELETE FROM messages WHERE $fromServer AND (accountId LIKE 'ms:%' OR accountId LIKE 'imap:%')")
+        db.execSQL("UPDATE messages SET bodyHtml = NULL WHERE $fromServer")
     }
 }
 

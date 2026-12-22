@@ -5,6 +5,7 @@ import com.cemail.app.data.db.MessageDao
 import com.cemail.app.data.db.MessageEntity
 import com.cemail.app.data.db.KeptMessage
 import com.cemail.app.data.db.MutedThread
+import com.cemail.app.data.db.PendingChange
 import com.cemail.app.data.gmail.AttachmentFinder
 import com.cemail.app.data.gmail.AttachmentInfo
 import com.cemail.app.data.gmail.GmailHttpException
@@ -21,9 +22,20 @@ import com.cemail.app.data.mail.SEARCH_SCAN
 import com.cemail.app.data.mail.capped
 import com.cemail.app.data.mail.Unsubscribe
 import com.cemail.app.data.mail.UnsubscribeInfo
-import com.cemail.app.data.mail.cancelOutbox
+import com.cemail.app.data.auth.signInRejected
+import com.cemail.app.data.mail.AttachmentCache
+import com.cemail.app.data.mail.ChangeQueue
+import com.cemail.app.data.mail.Outbox
+import com.cemail.app.data.mail.OutboxPost
+import com.cemail.app.data.mail.SendProblem
+import com.cemail.app.data.mail.changeOf
 import com.cemail.app.data.mail.deliverOutbox
+import com.cemail.app.data.mail.edited
+import com.cemail.app.data.mail.marked
 import com.cemail.app.data.mail.scheduleOutbox
+import com.cemail.app.data.mail.sinceThen
+import com.cemail.app.data.mail.takeBackFromOutbox
+import com.cemail.app.data.mail.unlisted
 import com.cemail.app.data.mail.toEntity
 import com.cemail.app.data.mail.ftsQuery
 import com.cemail.app.data.mail.toMail
@@ -35,6 +47,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -63,11 +77,18 @@ class MicrosoftMailRepository(
     private val pushPrefs: android.content.SharedPreferences? = null,
     /** How many messages the automatic sync keeps in the Inbox (Settings → Synced messages); 0 = the usual amount. */
     private val windowSize: () -> Int = { 0 },
+    /** Tells the user about a message that could not be sent. */
+    private val onSendProblem: (accountId: String, mail: Mail, problem: SendProblem) -> Unit = { _, _, _ -> },
+    /** Called after each sync: whether the server rejected the saved sign-in. */
+    private val onSignIn: (accountId: String, rejected: Boolean) -> Unit = { _, _ -> },
 ) : MailRepository {
     // No "name for sending" here: Microsoft always puts the Microsoft account's own name on outgoing mail.
-    override val mails: StateFlow<List<Mail>> = dao.observe(accountId)
+    /** null until they are read from the database (the app has just started). */
+    private val rows: StateFlow<List<Mail>?> = dao.observe(accountId)
         .map { list -> list.map { it.toMail() } }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+        .stateIn(scope, SharingStarted.Eagerly, null)
+    override val mails: Flow<List<Mail>> = rows.map { it.orEmpty() }
+    override suspend fun loaded(): List<Mail> = rows.filterNotNull().first()
 
     override val labels: Flow<List<Label>> = flowOf(emptyList())
     override suspend fun userLabels(accountId: String): List<Label> = emptyList()
@@ -78,39 +99,37 @@ class MicrosoftMailRepository(
     /** Changes still on their way to Microsoft: a sync in the meantime would see half-moved messages. */
     private val pending = AtomicInteger(0)
 
-    override fun snapshot(ids: Set<Long>) = mails.value.filter { it.id in ids }
+    override fun snapshot(ids: Set<Long>) = rows.value.orEmpty().filter { it.id in ids }
 
-    override fun update(ids: Set<Long>, transform: (Mail) -> Mail) {
+    /** Right after a cold start (a notification's button) the messages are not read yet: the change waits for them. */
+    private fun whenLoaded(change: () -> Unit) {
+        if (rows.value != null) change() else scope.launch { loaded(); change() }
+    }
+
+    override fun update(ids: Set<Long>, transform: (Mail) -> Mail) = whenLoaded {
         write(snapshot(ids).map { it to transform(it) })
     }
 
     override fun restore(previous: List<Mail>) {
-        val current = mails.value.associateBy { it.id }
-        write(previous.mapNotNull { old -> current[old.id]?.let { it to old } })
+        scope.launch(Dispatchers.IO) { write(dao.sinceThen(accountId, previous)) }
     }
 
-    private fun write(changes: List<Pair<Mail, Mail>>) {
+    /** The user's changes on their way to Microsoft; the ones made without a connection wait for the next sync. */
+    private val changes = ChangeQueue(dao, accountId) { change ->
+        if (change.read != null || change.starred != null) api.update(change.remoteId, change.read, change.starred)
+        // The message gets a new id in its new folder: an Undo needs it.
+        change.folder?.let { wellKnown(Folder.valueOf(it)) }?.let { api.move(change.remoteId, it) } ?: change.remoteId
+    }
+
+    private fun write(edits: List<Pair<Mail, Mail>>) {
         pending.incrementAndGet()
         scope.launch(Dispatchers.IO) {
             try {
-                for ((before, after) in changes) {
-                    dao.updateFlags(after.id, after.folder.name, after.read, after.starred, after.pinned, after.snoozedUntil)
-                    val remote = dao.remoteIdOf(after.id) ?: continue
-                    try {
-                        if (before.read != after.read || before.starred != after.starred) {
-                            api.update(remote, after.read.takeIf { it != before.read }, after.starred.takeIf { it != before.starred })
-                        }
-                        if (before.folder != after.folder) {
-                            val target = wellKnown(after.folder)
-                            if (target != null) api.move(remote, target)
-                        }
-                    } catch (e: com.cemail.app.data.gmail.GmailHttpException) {
-                        // 404: the message is no longer there under that id (a retried move that had in fact gone through): done.
-                        if (e.code != 404) AppLog.e("graph", "could not apply the change on the server", e)
-                    } catch (e: Exception) {
-                        AppLog.e("graph", "could not apply the change on the server", e)
-                    }
+                // All of them on the phone first (and noted for the server), so nothing depends on the connection.
+                for ((before, after) in edits) {
+                    dao.applyChange(after.id, changeOf(accountId, dao.remoteIdOf(after.id), before, after, System.currentTimeMillis())) { it.edited(before, after) }
                 }
+                for ((_, after) in edits) if (!changes.send(after.id)) break
             } finally {
                 pending.decrementAndGet()
             }
@@ -121,11 +140,13 @@ class MicrosoftMailRepository(
         scope.launch(Dispatchers.IO) { dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0)) }
     }
 
-    override fun saveDraft(mail: Mail, replacing: Long?) {
+    override suspend fun saveDraft(mail: Mail, replacing: Long?): Unit = withContext(Dispatchers.IO) {
+        val before = replacing?.let { dao.remoteIdOf(it, accountId) }
+        val localId = dao.replaceDraft(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name), replacing)
+        // Its files stay on the phone until Microsoft has them.
+        Outbox.save(localId, mail.outgoing, emptyList())
+        replacing?.let(Outbox::delete)
         scope.launch(Dispatchers.IO) {
-            val before = replacing?.let { dao.remoteIdOf(it, accountId) }
-            replacing?.let { dao.delete(it) }
-            val localId = dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name))
             // Microsoft cannot replace a draft's MIME in place: the new copy is saved and the old one deleted for good,
             // so Drafts still holds just one.
             val remote = try {
@@ -141,7 +162,12 @@ class MicrosoftMailRepository(
                 if (before != null) dao.linkDraft(localId, accountId, before)
                 return@launch
             }
-            dao.linkDraft(localId, accountId, remote)
+            if (dao.linkDraft(localId, accountId, remote)) {
+                Outbox.delete(localId)
+            } else {
+                // Sent, thrown away or saved again in the meantime: this copy is one too many.
+                dropRemoteDraft(remote)
+            }
             if (before != null) {
                 // The old copy must go, or Drafts would hold two: a second try if Microsoft is briefly unavailable.
                 val gone = dropRemoteDraft(before)
@@ -153,8 +179,10 @@ class MicrosoftMailRepository(
 
     override fun discardDraft(id: Long) {
         scope.launch(Dispatchers.IO) {
+            if (!dao.owns(id, accountId)) return@launch
             val remote = dao.remoteIdOf(id, accountId)
             dao.delete(id)
+            Outbox.delete(id)
             if (remote != null) {
                 // A second try if Microsoft is briefly unavailable; if both fail the draft comes back with the next sync.
                 if (!dropRemoteDraft(remote)) AppLog.e("draft", "could not delete on Microsoft")
@@ -178,35 +206,21 @@ class MicrosoftMailRepository(
         return false
     }
 
-    override fun send(mail: Mail) {
-        scope.launch(Dispatchers.IO) {
-            val localId = dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.SENT.name))
-            try {
-                api.sendMime(
-                    MimeBuilder.build(
-                        mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
-                        mail.inReplyTo, mail.references, mail.outgoingImages,
-                    ),
-                )
-                AppLog.i("send", "sent through Microsoft Graph, ${mail.outgoing.size} attachment(s)")
-                dao.delete(localId) // the real copy arrives with the next sync
-                refresh()
-            } catch (e: Exception) {
-                AppLog.e("send", "could not send, kept as a draft", e)
-                dao.updateFolder(localId, Folder.DRAFTS.name)
-            }
-        }
-    }
-
-    /** The Microsoft way of sending (Graph, which keeps the copy in Sent Items). Shared by a normal send and the Outbox. */
-    private suspend fun transmit(mail: Mail) {
-        api.sendMime(
-            MimeBuilder.build(
-                mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
-                mail.inReplyTo, mail.references, mail.outgoingImages,
-            ),
-        )
-    }
+    /** The Microsoft way of sending (Graph, which keeps the copy in Sent Items). */
+    private val post = OutboxPost(
+        load = ::full,
+        transmit = { mail, messageId ->
+            api.sendMime(
+                MimeBuilder.build(
+                    mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
+                    mail.inReplyTo, mail.references, mail.outgoingImages, messageId = messageId,
+                ),
+            )
+        },
+        // Microsoft only accepts the message and sends it afterwards: not finding it yet does not mean it will not go out.
+        wasSent = { messageId -> if (messageId in api.sentMessageIds(SENT_LOOKBACK)) true else null },
+        onProblem = { mail, problem -> onSendProblem(accountId, mail, problem) },
+    )
 
     override suspend fun isMuted(id: Long): Boolean = withContext(Dispatchers.IO) {
         val thread = dao.threadIdOf(id) ?: return@withContext false
@@ -218,7 +232,7 @@ class MicrosoftMailRepository(
             val thread = dao.threadIdOf(id) ?: return@launch
             if (muted) {
                 dao.mute(MutedThread(accountId, thread))
-                write(mails.value.filter { it.accountId == accountId && it.threadId == thread && it.folder == Folder.INBOX }
+                write(rows.value.orEmpty().filter { it.accountId == accountId && it.threadId == thread && it.folder == Folder.INBOX }
                     .map { it to it.copy(folder = Folder.ARCHIVE, read = true) })
             } else {
                 dao.unmute(accountId, thread)
@@ -250,18 +264,20 @@ class MicrosoftMailRepository(
 
     override suspend fun schedule(mail: Mail, at: Long): Long = withContext(Dispatchers.IO) { dao.scheduleOutbox(accountId, mail, at) }
 
-    override fun cancelScheduled(id: Long) {
-        scope.launch(Dispatchers.IO) { dao.cancelOutbox(id) }
-    }
+    override suspend fun takeBack(id: Long): Boolean = withContext(Dispatchers.IO) { dao.takeBackFromOutbox(id, accountId) }
 
     override suspend fun deliver(id: Long): Boolean = withContext(Dispatchers.IO) {
-        deliverOutbox(dao, accountId, id, ::transmit).also { if (it) refresh() }
+        deliverOutbox(dao, accountId, id, post).also { if (it) refresh() }
     }
 
     override fun nextId() = 0L
 
     override fun remove(id: Long) {
-        scope.launch(Dispatchers.IO) { dao.delete(id) }
+        scope.launch(Dispatchers.IO) {
+            if (!dao.owns(id, accountId)) return@launch
+            dao.delete(id)
+            Outbox.delete(id)
+        }
     }
 
     /**
@@ -294,11 +310,14 @@ class MicrosoftMailRepository(
         // Runs in the app's scope: see RoomMailRepository.refresh.
         return scope.async(Dispatchers.IO) {
             try {
+                changes.flush()
                 sync(quick)
+                onSignIn(accountId, false)
                 true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (signInRejected(e)) onSignIn(accountId, true)
                 AppLog.e("sync", "...${accountId.takeLast(4)} Microsoft ${if (quick) "quick" else "full"} sync failed", e)
                 false
             } finally {
@@ -360,6 +379,8 @@ class MicrosoftMailRepository(
 
     private suspend fun sync(quick: Boolean) {
         val cached = dao.remoteOnes(accountId).associateBy { it.remoteId!! }
+        // Changes Microsoft does not have yet: what it says of those messages is older.
+        val waiting = dao.pendingOfAccount(accountId).map { it.remoteId }.toHashSet()
         val seen = HashSet<String>()
         val done = HashSet<Folder>()
         val arrived = ArrayList<MessageEntity>()
@@ -375,18 +396,20 @@ class MicrosoftMailRepository(
                     val read = m.isRead
                     val starred = m.flag?.flagStatus == "flagged"
                     if (old == null) {
+                        if (dao.localIdOf(accountId, m.id) != null) continue // moved here by the user while this was looking
                         var entity = m.toEntity(accountId, folder)
                         // A message of a muted conversation goes straight to the archive.
                         val thread = entity.threadId
                         if (folder == Folder.INBOX && thread != null && dao.mutedCount(accountId, thread) > 0) {
-                            try { api.update(m.id, true, null); api.move(m.id, "archive") } catch (_: Exception) { /* next sync */ }
+                            // Sent to Microsoft below, once the message is on the phone.
+                            dao.enqueue(PendingChange(accountId, m.id, read = true, folder = Folder.ARCHIVE.name, changedAt = System.currentTimeMillis()))
                             entity = entity.copy(folder = Folder.ARCHIVE.name, read = true)
                         }
                         val localId = dao.insert(entity) // the notification points at this row
                         if (!entity.read && folder == Folder.INBOX && entity.timeMillis > System.currentTimeMillis() - RECENT_MILLIS) {
                             arrived += entity.copy(localId = localId)
                         }
-                    } else if (old.read != read || old.starred != starred || old.folder != folder.name) {
+                    } else if (m.id !in waiting && (old.read != read || old.starred != starred || old.folder != folder.name)) {
                         dao.updateState(old.localId, folder.name, read, starred, old.labelIds)
                     }
                 }
@@ -397,9 +420,20 @@ class MicrosoftMailRepository(
             }
         }
         val kept = dao.keptIds(accountId).toHashSet()
-        val gone = cached.filter { (id, row) -> id !in seen && id !in kept && runCatching { Folder.valueOf(row.folder) }.getOrNull() in done }
-            .values.map { it.localId }
-        gone.chunked(500).forEach { dao.deleteAll(accountId, it) }
+        val outside = unlisted(cached.values.filter { row -> runCatching { Folder.valueOf(row.folder) }.getOrNull() in done }, seen) {
+            it.remoteId in kept || it.remoteId in waiting
+        }
+        // The pinned and snoozed ones older than the window: they stay unless Microsoft no longer has them.
+        if (!quick) for (row in outside.toCheck.filter { it.marked && it.remoteId !in waiting }) {
+            try {
+                api.message(row.remoteId!!, "id")
+            } catch (e: GmailHttpException) {
+                if (e.code == 404) dao.delete(row.localId) // any other answer says nothing of the message
+            }
+        }
+        changes.flush()
+        val gone = outside.gone.mapNotNull { it.remoteId }
+        gone.chunked(500).forEach { dao.deleteRemotes(accountId, it) }
         AppLog.i("sync", "...${accountId.takeLast(4)} Microsoft ${if (quick) "quick" else "full"} ok: ${done.size} folder(s), ${seen.size} listed, ${arrived.size} new unread, ${gone.size} removed")
         if (cached.isNotEmpty() && arrived.isNotEmpty()) {
             onNewMail(accountId, arrived.sortedByDescending { it.timeMillis }.map { it.toMail() })
@@ -523,7 +557,8 @@ class MicrosoftMailRepository(
     }
 
     override suspend fun attachmentsOrNull(id: Long): List<AttachmentInfo>? = withContext(Dispatchers.IO) {
-        val remote = dao.remoteIdOf(id, accountId) ?: return@withContext emptyList()
+        // Only on this phone: there is nowhere to ask for them, which is not the same as having none.
+        val remote = dao.remoteIdOf(id, accountId) ?: return@withContext if (dao.owns(id, accountId)) null else emptyList()
         try {
             api.attachments(remote)
         } catch (e: Exception) {
@@ -535,11 +570,9 @@ class MicrosoftMailRepository(
     override suspend fun attachmentFile(id: Long, attachment: AttachmentInfo): File? = withContext(Dispatchers.IO) {
         val remote = dao.remoteIdOf(id, accountId) ?: return@withContext null
         try {
-            val dir = File(attachmentsDir, remote.filter { it.isLetterOrDigit() }.takeLast(40)).apply { mkdirs() }
-            val file = File(dir, AttachmentFinder.safeFileName(attachment.filename))
-            if (file.exists() && file.length() > 0) return@withContext file
-            file.writeBytes(api.attachmentBytes(remote, attachment.attachmentId))
-            file
+            AttachmentCache.file(File(attachmentsDir, remote.filter { it.isLetterOrDigit() }.takeLast(40)), attachment) {
+                api.attachmentBytes(remote, attachment.attachmentId)
+            }
         } catch (e: Exception) {
             AppLog.e("attach", "download failed", e)
             null
@@ -573,6 +606,8 @@ class MicrosoftMailRepository(
         val SEARCHED = listOf(Folder.INBOX, Folder.SENT, Folder.ARCHIVE)
         const val INBOX_LIMIT = 100
         const val OTHER_LIMIT = 40
+        /** How many of the newest sent messages are looked through for one that may have gone out. */
+        const val SENT_LOOKBACK = 25
         const val RECENT_MILLIS = 3L * 24 * 60 * 60 * 1000
         const val CHUNK = 250_000
     }
@@ -582,9 +617,13 @@ private fun GraphMessage.toEntity(accountId: String, folder: Folder): MessageEnt
     val isHtml = body?.contentType.equals("html", ignoreCase = true)
     val html = if (isHtml) body?.content.orEmpty() else ""
     val plain = if (isHtml) com.cemail.app.data.gmail.GmailParser.htmlToText(html) else body?.content.orEmpty()
+    val draft = folder == Folder.DRAFTS
+    fun addresses(list: List<GraphRecipient>) = list.mapNotNull { it.emailAddress?.address }.joinToString(", ")
     return MessageEntity(
         accountId = accountId, remoteId = id, folder = folder.name,
-        senderName = from?.emailAddress?.name?.takeIf { it.isNotBlank() } ?: from?.emailAddress?.address.orEmpty(),
+        // A draft shows (and is edited with) the people it is for, not the user's own name.
+        senderName = if (draft) addresses(toRecipients) else from?.emailAddress?.name?.takeIf { it.isNotBlank() } ?: from?.emailAddress?.address.orEmpty(),
+        cc = if (draft) addresses(ccRecipients) else "", bcc = if (draft) addresses(bccRecipients) else "",
         senderEmail = from?.emailAddress?.address.orEmpty(), subject = subject.orEmpty(), body = plain,
         timeMillis = receivedDateTime?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L,
         read = isRead, starred = flag?.flagStatus == "flagged", pinned = false, snoozedUntil = null,

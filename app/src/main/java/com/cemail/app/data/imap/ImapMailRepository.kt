@@ -20,9 +20,20 @@ import com.cemail.app.data.mail.InlineCache
 import com.cemail.app.data.mail.SyncMarks
 import com.cemail.app.data.mail.Unsubscribe
 import com.cemail.app.data.mail.UnsubscribeInfo
-import com.cemail.app.data.mail.cancelOutbox
+import com.cemail.app.data.auth.signInRejected
+import com.cemail.app.data.mail.AttachmentCache
+import com.cemail.app.data.mail.ChangeQueue
+import com.cemail.app.data.mail.Outbox
+import com.cemail.app.data.mail.OutboxPost
+import com.cemail.app.data.mail.SendProblem
+import com.cemail.app.data.mail.changeOf
 import com.cemail.app.data.mail.deliverOutbox
+import com.cemail.app.data.mail.edited
+import com.cemail.app.data.mail.marked
 import com.cemail.app.data.mail.scheduleOutbox
+import com.cemail.app.data.mail.sinceThen
+import com.cemail.app.data.mail.takeBackFromOutbox
+import com.cemail.app.data.mail.unlisted
 import com.cemail.app.data.mail.capped
 import com.cemail.app.data.mail.toEntity
 import com.cemail.app.data.mail.ftsQuery
@@ -35,6 +46,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -61,10 +74,17 @@ class ImapMailRepository(
     private val senderName: () -> String? = { null },
     /** How many messages the automatic sync keeps in the Inbox (Settings → Synced messages); 0 = the usual amount. */
     private val windowSize: () -> Int = { 0 },
+    /** Tells the user about a message that could not be sent. */
+    private val onSendProblem: (accountId: String, mail: Mail, problem: SendProblem) -> Unit = { _, _, _ -> },
+    /** Called after each sync: whether the server rejected the password. */
+    private val onSignIn: (accountId: String, rejected: Boolean) -> Unit = { _, _ -> },
 ) : MailRepository {
-    override val mails: StateFlow<List<Mail>> = dao.observe(accountId)
+    /** null until they are read from the database (the app has just started). */
+    private val rows: StateFlow<List<Mail>?> = dao.observe(accountId)
         .map { list -> list.map { it.toMail() } }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+        .stateIn(scope, SharingStarted.Eagerly, null)
+    override val mails: Flow<List<Mail>> = rows.map { it.orEmpty() }
+    override suspend fun loaded(): List<Mail> = rows.filterNotNull().first()
 
     override val labels: Flow<List<Label>> = flowOf(emptyList())
     override suspend fun userLabels(accountId: String): List<Label> = emptyList()
@@ -72,44 +92,49 @@ class ImapMailRepository(
     private val _syncing = MutableStateFlow(false)
     override val syncing: StateFlow<Boolean> = _syncing
 
-    override fun snapshot(ids: Set<Long>) = mails.value.filter { it.id in ids }
+    override fun snapshot(ids: Set<Long>) = rows.value.orEmpty().filter { it.id in ids }
 
-    override fun update(ids: Set<Long>, transform: (Mail) -> Mail) {
+    /** Right after a cold start (a notification's button) the messages are not read yet: the change waits for them. */
+    private fun whenLoaded(change: () -> Unit) {
+        if (rows.value != null) change() else scope.launch { loaded(); change() }
+    }
+
+    override fun update(ids: Set<Long>, transform: (Mail) -> Mail) = whenLoaded {
         write(snapshot(ids).map { it to transform(it) })
     }
 
     override fun restore(previous: List<Mail>) {
-        val current = mails.value.associateBy { it.id }
-        write(previous.mapNotNull { old -> current[old.id]?.let { it to old } })
+        scope.launch(Dispatchers.IO) { write(dao.sinceThen(accountId, previous)) }
     }
 
-    /** Applies the change here at once and then on the server (a failure is put right by the next sync). */
-    private fun write(changes: List<Pair<Mail, Mail>>) {
-        scope.launch(Dispatchers.IO) {
-            for ((before, after) in changes) {
-                dao.updateFlags(after.id, after.folder.name, after.read, after.starred, after.pinned, after.snoozedUntil)
-                val remote = dao.remoteIdOf(after.id) ?: continue
-                val (path, uid) = parseRemote(remote)
-                if (before.read == after.read && before.starred == after.starred && before.folder == after.folder) continue
-                try {
-                    client.withStore { store ->
-                        client.inFolder(store, path) { folder ->
-                            if (before.read != after.read) client.setSeen(folder, uid, after.read)
-                            if (before.starred != after.starred) client.setFlagged(folder, uid, after.starred)
-                            if (before.folder != after.folder) {
-                                val target = marks.get("role.${roleOf(after.folder)}")
-                                when {
-                                    target != null && target != path -> client.move(store, folder, uid, target)
-                                    target == null && after.folder == Folder.TRASH -> client.expunge(folder, uid)
-                                    else -> AppLog.i("imap", "no folder for ${after.folder}: the message stays where it is on the server")
-                                }
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    AppLog.e("imap", "could not apply the change on the server", e)
+    /** The user's changes on their way to the server; the ones made without a connection wait for the next sync. */
+    private val changes = ChangeQueue(dao, accountId) { change ->
+        val (path, uid) = parseRemote(change.remoteId)
+        client.withStore { store ->
+            client.inFolder(store, path) { folder ->
+                change.read?.let { client.setSeen(folder, uid, it) }
+                change.starred?.let { client.setFlagged(folder, uid, it) }
+                val to = change.folder?.let { Folder.valueOf(it) }
+                val target = to?.let { marks.get("role.${roleOf(it)}") }
+                when {
+                    to == null || target == path -> change.remoteId
+                    // The message is numbered again in its new folder: an Undo needs the new number.
+                    target != null -> client.move(store, folder, uid, target)?.let { "$target|$it" } ?: change.remoteId
+                    to == Folder.TRASH -> change.remoteId.also { client.expunge(folder, uid) }
+                    else -> change.remoteId.also { AppLog.i("imap", "no folder for $to: the message stays where it is on the server") }
                 }
             }
+        }
+    }
+
+    /** Applies the change here at once and then on the server. */
+    private fun write(edits: List<Pair<Mail, Mail>>) {
+        scope.launch(Dispatchers.IO) {
+            // All of them on the phone first (and noted for the server), so nothing depends on the connection.
+            for ((before, after) in edits) {
+                dao.applyChange(after.id, changeOf(accountId, dao.remoteIdOf(after.id), before, after, System.currentTimeMillis())) { it.edited(before, after) }
+            }
+            for ((_, after) in edits) if (!changes.send(after.id)) break
         }
     }
 
@@ -117,17 +142,24 @@ class ImapMailRepository(
         scope.launch(Dispatchers.IO) { dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0)) }
     }
 
-    override fun send(mail: Mail) {
-        scope.launch(Dispatchers.IO) {
-            val localId = dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.SENT.name))
-            try {
+    /** The drafts of these accounts live on the phone only, files included. */
+    override suspend fun saveDraft(mail: Mail, replacing: Long?) = withContext(Dispatchers.IO) {
+        val localId = dao.replaceDraft(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name), replacing)
+        Outbox.save(localId, mail.outgoing, emptyList())
+        replacing?.let(Outbox::delete)
+        Unit
+    }
+
+    /** The IMAP way of sending: SMTP, then a copy in Sent (SMTP servers do not keep one). */
+    private val post = OutboxPost(
+        load = ::full,
+        transmit = { mail, messageId ->
+            withContext(Dispatchers.IO) {
                 val raw = MimeBuilder.build(
                     mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
-                    mail.inReplyTo, mail.references, mail.outgoingImages,
+                    mail.inReplyTo, mail.references, mail.outgoingImages, messageId = messageId,
                 )
                 val sent = client.send(raw, senderName())
-                AppLog.i("send", "sent over SMTP, ${mail.outgoing.size} attachment(s)")
-                // SMTP servers do not keep a copy: it is added to Sent here.
                 marks.get("role.SENT")?.let { path ->
                     try {
                         client.withStore { store -> client.appendTo(store, path, sent, seen = true) }
@@ -135,30 +167,16 @@ class ImapMailRepository(
                         AppLog.e("send", "sent, but the copy in Sent could not be saved", e)
                     }
                 }
-                dao.delete(localId) // the real copy arrives with the next sync
-                refresh()
-            } catch (e: Exception) {
-                AppLog.e("send", "could not send, kept as a draft", e)
-                dao.updateFolder(localId, Folder.DRAFTS.name)
             }
-        }
-    }
-
-    /** The IMAP way of sending: SMTP, then a copy in Sent. Shared by a normal send and by the Outbox. */
-    private suspend fun transmit(mail: Mail) = withContext(Dispatchers.IO) {
-        val raw = MimeBuilder.build(
-            mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
-            mail.inReplyTo, mail.references, mail.outgoingImages,
-        )
-        val sent = client.send(raw, senderName())
-        marks.get("role.SENT")?.let { path ->
-            try {
-                client.withStore { store -> client.appendTo(store, path, sent, seen = true) }
-            } catch (e: Exception) {
-                AppLog.e("send", "sent, but the copy in Sent could not be saved", e)
+        },
+        // The copy in Sent is put there after sending: if it is there it went out; if not, nobody can tell.
+        wasSent = { messageId ->
+            withContext(Dispatchers.IO) {
+                marks.get("role.SENT")?.let { path -> client.withStore { store -> client.find(store, path, messageId) } }?.let { true }
             }
-        }
-    }
+        },
+        onProblem = { mail, problem -> onSendProblem(accountId, mail, problem) },
+    )
 
     /** IMAP messages have no conversation id here, so there is nothing to mute. */
     override suspend fun isMuted(id: Long): Boolean = false
@@ -188,18 +206,20 @@ class ImapMailRepository(
 
     override suspend fun schedule(mail: Mail, at: Long): Long = withContext(Dispatchers.IO) { dao.scheduleOutbox(accountId, mail, at) }
 
-    override fun cancelScheduled(id: Long) {
-        scope.launch(Dispatchers.IO) { dao.cancelOutbox(id) }
-    }
+    override suspend fun takeBack(id: Long): Boolean = withContext(Dispatchers.IO) { dao.takeBackFromOutbox(id, accountId) }
 
     override suspend fun deliver(id: Long): Boolean = withContext(Dispatchers.IO) {
-        deliverOutbox(dao, accountId, id, ::transmit).also { if (it) refresh() }
+        deliverOutbox(dao, accountId, id, post).also { if (it) refresh() }
     }
 
     override fun nextId() = 0L
 
     override fun remove(id: Long) {
-        scope.launch(Dispatchers.IO) { dao.delete(id) }
+        scope.launch(Dispatchers.IO) {
+            if (!dao.owns(id, accountId)) return@launch
+            dao.delete(id)
+            Outbox.delete(id)
+        }
     }
 
     override suspend fun refresh(quick: Boolean): Boolean {
@@ -207,11 +227,14 @@ class ImapMailRepository(
         // Runs in the app's scope: see RoomMailRepository.refresh.
         return scope.async(Dispatchers.IO) {
             try {
+                changes.flush()
                 sync(quick)
+                onSignIn(accountId, false)
                 true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (signInRejected(e)) onSignIn(accountId, true)
                 AppLog.e("sync", "...${accountId.takeLast(4)} IMAP ${if (quick) "quick" else "full"} sync failed", e)
                 false
             } finally {
@@ -284,9 +307,12 @@ class ImapMailRepository(
     /** The row for a message of the server, read whole. */
     private fun entityOf(remote: String, folder: Folder, m: RemoteMessage): MessageEntity {
         val parsed = client.parse(m.message)
+        val draft = folder == Folder.DRAFTS
         return MessageEntity(
             accountId = accountId, remoteId = remote, folder = folder.name,
-            senderName = parsed.fromName, senderEmail = parsed.fromEmail, subject = parsed.subject,
+            // A draft shows (and is edited with) the people it is for, not the user's own name.
+            senderName = if (draft) parsed.to else parsed.fromName, cc = if (draft) parsed.cc else "", bcc = if (draft) parsed.bcc else "",
+            senderEmail = parsed.fromEmail, subject = parsed.subject,
             body = parsed.body, timeMillis = parsed.timeMillis, read = m.seen, starred = m.flagged,
             pinned = false, snoozedUntil = null, hasAttachment = parsed.hasAttachment,
             labelIds = "", bodyHtml = parsed.html, threadId = null,
@@ -305,6 +331,8 @@ class ImapMailRepository(
             val wanted = folders.filter { it.role in SYNCED }.sortedBy { it.role.ordinal }
                 .filter { !quick || it.role == Role.INBOX }
             val cached = db { dao.remoteOnes(accountId) }.associateBy { it.remoteId!! }.toMutableMap()
+            // Changes the server does not have yet: what it says of those messages is older.
+            val waiting = db { dao.pendingOfAccount(accountId) }.map { it.remoteId }.toHashSet()
             val seen = HashSet<String>()
             val done = HashSet<String>()
             val arrived = ArrayList<MessageEntity>()
@@ -327,21 +355,19 @@ class ImapMailRepository(
                             seen += remote
                             val old = cached[remote]
                             if (old == null) {
-                                val parsed = client.parse(m.message)
-                                val entity = MessageEntity(
-                                    accountId = accountId, remoteId = remote, folder = folderOf(f.role).name,
-                                    senderName = parsed.fromName, senderEmail = parsed.fromEmail, subject = parsed.subject,
-                                    body = parsed.body, timeMillis = parsed.timeMillis, read = m.seen, starred = m.flagged,
-                                    pinned = false, snoozedUntil = null, hasAttachment = parsed.hasAttachment,
-                                    labelIds = "", bodyHtml = parsed.html, threadId = null,
-                                ).capped()
+                                if (db { dao.localIdOf(accountId, remote) } != null) continue // moved here by the user while this was looking
+                                val entity = entityOf(remote, folderOf(f.role), m)
                                 val localId = db { dao.insert(entity) } // the notification points at this row
                                 if (!entity.read && f.role == Role.INBOX && entity.timeMillis > System.currentTimeMillis() - RECENT_MILLIS) {
                                     arrived += entity.copy(localId = localId)
                                 }
-                            } else if (old.read != m.seen || old.starred != m.flagged) {
+                            } else if (remote !in waiting && (old.read != m.seen || old.starred != m.flagged)) {
                                 db { dao.updateState(old.localId, old.folder, m.seen, m.flagged, old.labelIds) }
                             }
+                        }
+                        // The pinned and snoozed ones older than the window: they stay unless the server no longer has them.
+                        for (row in cached.values.filter { it.marked && folderOf(it.remoteId!!) == f.path && it.remoteId !in seen }) {
+                            if (client.byUid(folder, parseRemote(row.remoteId!!).second) == null && row.remoteId !in waiting) db { dao.delete(row.localId) }
                         }
                     }
                     done += f.path
@@ -351,8 +377,9 @@ class ImapMailRepository(
                 }
             }
             val kept = db { dao.keptIds(accountId) }.toHashSet()
-            val gone = cached.filter { (remote, _) -> folderOf(remote) in done && remote !in seen && remote !in kept }.values.map { it.localId }
-            gone.chunked(500).forEach { chunk -> db { dao.deleteAll(accountId, chunk) } }
+            val gone = unlisted(cached.values.filter { folderOf(it.remoteId!!) in done }, seen) { it.remoteId in kept || it.remoteId in waiting }
+                .gone.mapNotNull { it.remoteId }
+            gone.chunked(500).forEach { chunk -> db { dao.deleteRemotes(accountId, chunk) } }
             AppLog.i("sync", "...${accountId.takeLast(4)} IMAP ${if (quick) "quick" else "full"} ok: ${done.size} folder(s), ${seen.size} listed, ${arrived.size} new unread, ${gone.size} removed")
             // The first sync of an account brings in its whole window: that is not "new mail".
             if (cached.isNotEmpty() && arrived.isNotEmpty()) {
@@ -468,7 +495,8 @@ class ImapMailRepository(
     }
 
     override suspend fun attachmentsOrNull(id: Long): List<AttachmentInfo>? = withContext(Dispatchers.IO) {
-        val remote = dao.remoteIdOf(id, accountId) ?: return@withContext emptyList()
+        // Only on this phone: there is nowhere to ask for them, which is not the same as having none.
+        val remote = dao.remoteIdOf(id, accountId) ?: return@withContext if (dao.owns(id, accountId)) null else emptyList()
         val (path, uid) = parseRemote(remote)
         try {
             client.withStore { store -> client.inFolder(store, path, readOnly = true) { client.attachments(it, uid) } }
@@ -482,14 +510,11 @@ class ImapMailRepository(
         val remote = dao.remoteIdOf(id, accountId) ?: return@withContext null
         val (path, uid) = parseRemote(remote)
         try {
-            val dir = File(attachmentsDir, remote.filter { it.isLetterOrDigit() }).apply { mkdirs() }
-            val file = File(dir, AttachmentFinder.safeFileName(attachment.filename))
-            if (file.exists() && file.length() > 0) return@withContext file
-            val bytes = client.withStore { store ->
-                client.inFolder(store, path, readOnly = true) { client.attachmentBytes(it, uid, attachment.attachmentId) }
-            } ?: return@withContext null
-            file.writeBytes(bytes)
-            file
+            AttachmentCache.file(File(attachmentsDir, remote.filter { it.isLetterOrDigit() }), attachment) {
+                client.withStore { store ->
+                    client.inFolder(store, path, readOnly = true) { client.attachmentBytes(it, uid, attachment.attachmentId) }
+                }
+            }
         } catch (e: Exception) {
             AppLog.e("attach", "download failed", e)
             null

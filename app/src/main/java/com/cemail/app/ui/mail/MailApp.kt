@@ -88,6 +88,7 @@ import com.cemail.app.LaunchRequest
 import com.cemail.app.Launches
 import androidx.compose.foundation.layout.size
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.cemail.app.data.AppSettings
@@ -222,6 +223,8 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
     val snack = com.ce.kit.ui.LocalSnack.current
     val request by Launches.pending.collectAsStateWithLifecycle()
     LaunchedEffect(request, acc.selectedId, vm) {
+        // First of all, what was being written when Android ended the app (what is asked for now puts it in Drafts below).
+        if (vm.recoverDraft(me) && request == null) snack.show(context, R.string.compose_recovered)
         val r = request ?: return@LaunchedEffect
         val wanted = when (r) {
             is LaunchRequest.Compose -> r.accountId
@@ -232,6 +235,11 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             LaunchRequest.Search -> null
             is LaunchRequest.Write -> null // written from the account on screen (or the default one)
         }
+        // The compose screen is drawn above everything else: with a message open on it, a request that wants another screen
+        // (a notification that opens a message, the Inbox, a search, a snooze) would stay hidden behind it. The message
+        // being written is kept in Drafts first, never lost (Write does the same below); before changing account, because
+        // each one has its own compose screen.
+        if (vm.writing && r !is LaunchRequest.Write) vm.closeCompose(me)
         val several = acc.accounts.size > 1
         if (wanted != null && acc.accounts.any { it.id == wanted } && acc.selectedId != wanted) {
             accountVm.select(wanted)
@@ -242,10 +250,6 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             return@LaunchedEffect
         }
         showSettings = false
-        // The compose screen is drawn above everything else: with a message open on it, a request that wants another screen
-        // (a notification that opens a message, the Inbox, a search, a snooze) would stay hidden behind it. The message
-        // being written is kept in Drafts first, never lost (Write does the same below).
-        if (state.draft != null && r !is LaunchRequest.Write) vm.closeCompose(me)
         when (r) {
             is LaunchRequest.Compose -> vm.newDraft()
             is LaunchRequest.OpenBox -> { vm.closeMail(); vm.selectBox(r.box) }
@@ -253,13 +257,13 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             is LaunchRequest.OpenMail -> vm.open(r.localId)
             is LaunchRequest.Snooze -> {
                 // From the notification: the app's own snooze choices; the notification has done its job.
-                androidx.core.app.NotificationManagerCompat.from(context).cancel(r.accountId.hashCode())
+                (context.applicationContext as com.cemail.app.CemailApplication).notifier.done(r.accountId, r.localIds)
                 vm.closeMail()
                 vm.askSnooze(r.localIds.toSet())
             }
             is LaunchRequest.Write -> {
                 // A message being written is kept in Drafts first, never lost.
-                if (state.draft != null) vm.closeCompose(me)
+                if (vm.writing) vm.closeCompose(me)
                 vm.closeMail()
                 vm.newDraft(Draft(to = r.to, cc = r.cc, bcc = r.bcc, subject = r.subject, body = r.body))
                 if (r.files.isNotEmpty()) {
@@ -277,6 +281,16 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             }
         }
         Launches.pending.value = null
+    }
+
+    // Leaving the screen, Android may end the app at any time: what is being written is saved on the phone.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.keepCopy() }
+    // What work without a screen had to say (a message that was not sent, an account to sign in to again).
+    val app = context.applicationContext as com.cemail.app.CemailApplication
+    val notice by app.notice.collectAsStateWithLifecycle()
+    LaunchedEffect(notice) {
+        snack.show(notice ?: return@LaunchedEffect, NOTICE_MILLIS)
+        app.notice.value = null
     }
 
     // A new account shows up in the list: leave the "add" screen for the accounts. Only when the number really grows:
@@ -375,7 +389,11 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
             // The data of a screen that is on its way out must outlive the state that closed it.
             var lastDraft by remember { mutableStateOf(draft) }
-            if (draft != null) lastDraft = draft
+            var lastComposeId by remember { mutableStateOf(state.composeId) }
+            if (draft != null) {
+                lastDraft = draft
+                lastComposeId = state.composeId
+            }
             var lastOpen by remember { mutableStateOf(open) }
             if (open != null) lastOpen = open
             val listScreen: @Composable () -> Unit = {
@@ -413,7 +431,7 @@ fun MailApp(vm: MailViewModel, accountVm: AccountViewModel, settings: AppSetting
                     label = "screen",
                 ) { target ->
                     when (target) {
-                        Screen.COMPOSE -> Centered { lastDraft?.let { ComposeScreen(it, vm, acc.accounts, defaultFrom) } }
+                        Screen.COMPOSE -> Centered { lastDraft?.let { androidx.compose.runtime.key(lastComposeId) { ComposeScreen(it, vm, acc.accounts, defaultFrom) } } }
                         Screen.SETTINGS -> Dockable(settings.settingsDock, settingsRepo::setSettingsDock) {
                             SettingsScreen(
                                 settings, settingsRepo, acc.accounts, settingsRoute, { settingsRoute = it }, accountVm::remove,
@@ -531,6 +549,9 @@ private fun SnoozeDialog(onPick: (SnoozeOption) -> Unit, onDismiss: () -> Unit) 
         }
     }
 }
+
+/** How long a notice stays: it is a whole sentence, and it matters. */
+private const val NOTICE_MILLIS = 8_000L
 
 /** How often new mail is looked for while the app is on screen. */
 private const val POLL_MILLIS = 60_000L

@@ -23,6 +23,8 @@ class UnifiedMailRepository(private val accounts: List<MailRepository>, scope: C
 
     override val mails: Flow<List<Mail>> = combine(accounts.map { it.mails }) { lists -> lists.flatMap { it } }
 
+    override suspend fun loaded(): List<Mail> = accounts.flatMap { it.loaded() }
+
     /** Labels belong to one account: they are shown when that account is selected, not in the unified view. */
     override val labels: Flow<List<Label>> = flowOf(emptyList())
     override suspend fun userLabels(accountId: String): List<Label> = accounts.flatMap { it.userLabels(accountId) }
@@ -34,9 +36,9 @@ class UnifiedMailRepository(private val accounts: List<MailRepository>, scope: C
     override fun restore(previous: List<Mail>) = accounts.forEach { it.restore(previous) }
     override fun snapshot(ids: Set<Long>): List<Mail> = accounts.flatMap { it.snapshot(ids) }
     override fun add(mail: Mail) = accounts.first().add(mail)
-    override fun send(mail: Mail) = accounts.first().send(mail)
     override fun nextId(): Long = accounts.first().nextId()
     override fun remove(id: Long) = accounts.forEach { it.remove(id) }
+    override suspend fun saveDraft(mail: Mail, replacing: Long?) = accounts.first().saveDraft(mail, replacing)
     override fun discardDraft(id: Long) = accounts.forEach { it.discardDraft(id) }
 
     override suspend fun refresh(quick: Boolean): Boolean = coroutineScope {
@@ -102,7 +104,7 @@ class UnifiedMailRepository(private val accounts: List<MailRepository>, scope: C
     }
     override suspend fun searchIds(query: String): Set<Long> = accounts.flatMap { it.searchIds(query) }.toSet()
     override suspend fun schedule(mail: Mail, at: Long): Long = accounts.first().schedule(mail, at)
-    override fun cancelScheduled(id: Long) = accounts.forEach { it.cancelScheduled(id) }
+    override suspend fun takeBack(id: Long): Boolean = accounts.any { it.takeBack(id) }
     override suspend fun deliver(id: Long): Boolean = accounts.any { it.deliver(id) }
 
     override suspend fun emptyFolder(folder: Folder): Boolean = coroutineScope {

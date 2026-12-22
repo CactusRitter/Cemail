@@ -3,6 +3,8 @@ package com.cemail.app.data.graph
 import com.cemail.app.data.gmail.AccessTokenProvider
 import com.cemail.app.data.gmail.AttachmentInfo
 import com.cemail.app.data.gmail.GmailHttpException
+import com.cemail.app.data.gmail.numbered
+import com.cemail.app.data.gmail.readyToSend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -45,6 +47,7 @@ data class GraphMessage(
     val from: GraphRecipient? = null,
     val toRecipients: List<GraphRecipient> = emptyList(),
     val ccRecipients: List<GraphRecipient> = emptyList(),
+    val bccRecipients: List<GraphRecipient> = emptyList(),
     val replyTo: List<GraphRecipient> = emptyList(),
     val receivedDateTime: String? = null,
     val isRead: Boolean = false,
@@ -152,10 +155,26 @@ class GraphApi(
         send(Request.Builder().url("$BASE/messages/$id").patch(body.toString().toRequestBody(jsonType)))
     }
 
-    /** Moves a message to a folder (well-known name); it gets a new id there. */
-    suspend fun move(id: String, destination: String) {
+    /** Moves a message to a folder (well-known name) and returns the new id it gets there. */
+    suspend fun move(id: String, destination: String): String {
         val body = buildJsonObject { put("destinationId", destination) }
-        send(Request.Builder().url("$BASE/messages/$id/move").post(body.toString().toRequestBody(jsonType)))
+        val reply = execute(Request.Builder().url("$BASE/messages/$id/move").post(body.toString().toRequestBody(jsonType))) { it.body.string() }
+        return json.decodeFromString(GraphId.serializer(), reply).id
+    }
+
+    /**
+     * The Message-IDs of the newest [max] messages in Sent Items: the one each has now and the one Cemail sent it with
+     * (Microsoft may have put its own over it).
+     */
+    suspend fun sentMessageIds(max: Int): Set<String> {
+        val url = "$BASE/mailFolders/sentitems/messages".toHttpUrl().newBuilder()
+            .addQueryParameter("\$top", max.toString())
+            .addQueryParameter("\$orderby", "receivedDateTime desc")
+            .addQueryParameter("\$select", "id,internetMessageId,internetMessageHeaders").build().toString()
+        return json.decodeFromString(PAGE, get(url)).value.flatMap { m ->
+            m.internetMessageHeaders.filter { it.name.equals(com.cemail.app.data.gmail.MimeBuilder.SEND_HEADER, true) }.map { it.value.trim() } +
+                listOfNotNull(m.internetMessageId?.trim())
+        }.toSet()
     }
 
     suspend fun delete(id: String) {
@@ -176,6 +195,7 @@ class GraphApi(
 
     /** Sends a complete MIME message; Microsoft keeps the copy in Sent Items by itself. */
     suspend fun sendMime(raw: ByteArray) {
+        tokens.readyToSend()
         val encoded = Base64.getEncoder().encodeToString(raw)
         send(Request.Builder().url("$BASE/sendMail").post(encoded.toRequestBody(textType)))
     }
@@ -188,6 +208,7 @@ class GraphApi(
         return json.decodeFromString(ATTACHMENTS, get(url)).value
             .filter { !it.isInline && it.name.isNotBlank() }
             .map { AttachmentInfo(it.id, it.name, it.contentType, it.size) }
+            .numbered()
     }
 
     /** The pictures a message embeds (inline attachments with a Content-ID), with their bytes. */
@@ -304,7 +325,7 @@ class GraphApi(
         val SERVER_PAUSES_WRITE = longArrayOf(2_000, 6_000, 15_000)
         const val BASE = "https://graph.microsoft.com/v1.0/me"
         const val SUBSCRIPTIONS = "https://graph.microsoft.com/v1.0/subscriptions"
-        const val SELECT = "id,subject,from,toRecipients,receivedDateTime,isRead,flag,hasAttachments,body,conversationId"
+        const val SELECT = "id,subject,from,toRecipients,ccRecipients,bccRecipients,receivedDateTime,isRead,flag,hasAttachments,body,conversationId"
         val PAGE: KSerializer<GraphPage<GraphMessage>> = GraphPage.serializer(GraphMessage.serializer())
         val ATTACHMENTS: KSerializer<GraphPage<GraphAttachment>> = GraphPage.serializer(GraphAttachment.serializer())
         val IDS: KSerializer<GraphPage<GraphId>> = GraphPage.serializer(GraphId.serializer())

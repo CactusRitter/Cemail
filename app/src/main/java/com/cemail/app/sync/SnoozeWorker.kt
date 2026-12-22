@@ -8,6 +8,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ce.kit.log.AppLog
 import com.cemail.app.CemailApplication
+import com.cemail.app.data.db.PendingChange
+import com.cemail.app.data.mail.Folder
 import com.cemail.app.data.mail.toMail
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
@@ -20,9 +22,22 @@ class SnoozeWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val app = applicationContext as CemailApplication
         val dao = app.database.messages()
+        dao.forgetSnoozedInTrash()
         val due = dao.dueSnoozed(System.currentTimeMillis())
         if (due.isNotEmpty()) {
             dao.wake(due.map { it.localId })
+            // The server has to know too, or the next sync would mark them as read again.
+            val now = System.currentTimeMillis()
+            for (row in due) {
+                val remote = row.remoteId ?: continue
+                val archived = row.folder != Folder.INBOX.name
+                dao.enqueue(
+                    PendingChange(
+                        row.accountId, remote, addLabels = if (archived) "UNREAD INBOX" else "UNREAD",
+                        read = false, folder = Folder.INBOX.name.takeIf { archived }, changedAt = now,
+                    ),
+                )
+            }
             AppLog.i("snooze", "${due.size} snoozed message(s) are back in the Inbox")
             if (app.notifier.allowed() && app.settings.state.value.notifications) {
                 val accounts = app.accountRepository.accounts.first()

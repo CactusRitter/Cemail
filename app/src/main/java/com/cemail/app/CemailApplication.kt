@@ -16,9 +16,11 @@ import com.ce.kit.auth.TokenStore
 import com.ce.kit.auth.MicrosoftAuth
 import com.cemail.app.data.auth.AuthConfig
 import com.cemail.app.data.db.CemailDatabase
+import com.cemail.app.data.mail.AttachmentCache
 import com.cemail.app.data.mail.DemoData
 import com.cemail.app.data.mail.DemoMailRepository
 import com.cemail.app.data.mail.MailRepository
+import com.cemail.app.data.mail.recoverUnsent
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +54,25 @@ class CemailApplication : Application() {
             }
         }
     }
-    val accountRepository: AccountRepository by lazy { AccountRepository(database.accounts(), database.messages(), tokenStore, java.io.File(filesDir, "inline"), onRemoved = { photos.remove(it) }) }
+    val accountRepository: AccountRepository by lazy {
+        AccountRepository(
+            database.accounts(), database.messages(), tokenStore, java.io.File(filesDir, "inline"),
+            onRemoved = {
+                photos.remove(it)
+                java.io.File(downloads, AttachmentCache.folderOf(it)).deleteRecursively()
+                com.cemail.app.data.push.Push.forget(this, it)
+                signIns.forget(it)
+                notifier.signInDone(it)
+            },
+            onSignedIn = { com.cemail.app.data.push.Push.forget(this, it) },
+        )
+    }
+    /** What was downloaded from the messages, one folder per account (see [AttachmentCache]). */
+    private val downloads: java.io.File by lazy { java.io.File(cacheDir, "attachments") }
+    private val signIns: com.cemail.app.data.auth.SignInWatch by lazy { com.cemail.app.data.auth.SignInWatch(this) }
+
+    /** Something work without a screen has to tell the user: shown (once) the next time the app is on screen. */
+    val notice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val backup: com.cemail.app.data.backup.Backup by lazy {
         com.cemail.app.data.backup.Backup(this, settings, accountRepository, database.messages(), appScope)
     }
@@ -68,21 +88,26 @@ class CemailApplication : Application() {
                     accountId,
                     com.cemail.app.data.graph.GraphApi(AccountTokenProvider(accountId, tokenStore) { microsoftAuth.freshAccessToken(it) }),
                     database.messages(), appScope,
-                    java.io.File(cacheDir, "attachments/${accountId.filter { it.isLetterOrDigit() }}"),
+                    java.io.File(downloads, AttachmentCache.folderOf(accountId)),
                     selfEmail = { accountRepository.accounts.first().firstOrNull { it.id == accountId }?.email },
                     onNewMail = ::notifyNewMail,
+                    onSendProblem = ::tellSendProblem, onSignIn = ::noteSignIn,
                     pushPrefs = getSharedPreferences("push-ms-${accountId.filter { it.isLetterOrDigit() }}", MODE_PRIVATE),
                     windowSize = { settings.state.value.syncWindow },
                 )
             }
             if (provider == "IMAP") {
-                val config = accountRepository.imapConfig(accountId)
-                    ?: com.cemail.app.data.imap.ImapConfig("", "", "", "invalid.invalid", smtpHost = "invalid.invalid")
+                // Read each time: the password may be changed while the app runs.
+                val client = com.cemail.app.data.imap.ImapClient {
+                    accountRepository.imapConfig(accountId)
+                        ?: com.cemail.app.data.imap.ImapConfig("", "", "", "invalid.invalid", smtpHost = "invalid.invalid")
+                }
                 return@getOrPut com.cemail.app.data.imap.ImapMailRepository(
-                    accountId, com.cemail.app.data.imap.ImapClient(config), database.messages(), appScope,
-                    java.io.File(cacheDir, "attachments/${accountId.filter { it.isLetterOrDigit() }}"),
+                    accountId, client, database.messages(), appScope,
+                    java.io.File(downloads, AttachmentCache.folderOf(accountId)),
                     selfEmail = { accountRepository.accounts.first().firstOrNull { it.id == accountId }?.email },
                     onNewMail = ::notifyNewMail,
+                    onSendProblem = ::tellSendProblem, onSignIn = ::noteSignIn,
                     marks = com.cemail.app.data.mail.SyncMarks.Prefs(this, accountId),
                     senderName = { settings.state.value.lookOf(accountId).senderName },
                     windowSize = { settings.state.value.syncWindow },
@@ -92,9 +117,10 @@ class CemailApplication : Application() {
                 accountId, database.messages(), database.labels(),
                 HttpGmailApi(AccountTokenProvider(accountId, tokenStore) { googleAuth.freshAccessToken(it) }), appScope,
                 java.io.File(filesDir, "inline/$accountId"),
-                java.io.File(cacheDir, "attachments/${accountId.filter { it.isLetterOrDigit() }}"),
+                java.io.File(downloads, AttachmentCache.folderOf(accountId)),
                 selfEmail = { accountRepository.accounts.first().firstOrNull { it.id == accountId }?.email },
                 onNewMail = ::notifyNewMail,
+                onSendProblem = ::tellSendProblem, onSignIn = ::noteSignIn,
                 marks = com.cemail.app.data.mail.SyncMarks.Prefs(this, accountId),
                 hidden = settings.state.map { it.hiddenLabels[accountId].orEmpty() }.distinctUntilChanged()
                     .stateIn(appScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, settings.state.value.hiddenLabels[accountId].orEmpty()),
@@ -163,11 +189,40 @@ class CemailApplication : Application() {
         }
     }
 
+    /** A message went back to Drafts without the server having confirmed it. */
+    private fun tellSendProblem(accountId: String, mail: com.cemail.app.data.mail.Mail, problem: com.cemail.app.data.mail.SendProblem) {
+        notifier.showSendProblem(accountId, mail, problem)
+        notice.value = notifier.sendProblemText(mail, problem)
+    }
+
+    /** How the sign-in of an account went in a sync: if the server no longer takes it, the user is told (once, not at every check). */
+    private fun noteSignIn(accountId: String, rejected: Boolean) {
+        val news = signIns.note(accountId, rejected)
+        if (news == com.cemail.app.data.auth.SignInWatch.News.WORKS_AGAIN) notifier.signInDone(accountId)
+        if (news == com.cemail.app.data.auth.SignInWatch.News.NEEDS_SIGN_IN) appScope.launch {
+            val email = accountRepository.accounts.first().firstOrNull { it.id == accountId }?.email ?: return@launch
+            AppLog.i("account", "...${accountId.takeLast(4)} needs signing in again")
+            notifier.showSignIn(accountId, email)
+            notice.value = getString(R.string.sign_in_again_title, email)
+        }
+    }
+
+    /** Takes away the notifications of messages that were read, here or elsewhere. */
+    suspend fun tidyNotifications() = notifier.tidy(database.messages()::stillNew)
+
     @OptIn(kotlinx.coroutines.FlowPreview::class) // debounce, for the widgets
     override fun onCreate() {
         super.onCreate()
         com.ce.kit.CeKit.init(this, com.ce.kit.CeAppConfig("Cemail", BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, "CactusRitter/Cemail"))
+        com.ce.kit.log.Health.counts = {
+            val dao = database.messages()
+            linkedMapOf(
+                "messages" to dao.count(), "drafts" to dao.countIn("DRAFTS"), "outbox" to dao.countIn("OUTBOX"), "waiting" to dao.pendingCount(),
+                "pictures" to java.io.File(filesDir, "inline").walk().count { it.isFile },
+            )
+        }
         com.cemail.app.data.mail.Outbox.init(java.io.File(filesDir, "outbox"))
+        com.cemail.app.ui.mail.ComposeCopy.init(java.io.File(filesDir, "compose"))
         com.cemail.app.data.push.Push.initFirebase(this)
         // The first web view of the process is slow to create (it starts the browser engine): one is made now, when the app
         // is idle after starting, so the first message with pictures does not stall its opening animation.
@@ -194,7 +249,10 @@ class CemailApplication : Application() {
         }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: android.app.Activity) { visibleActivities++ }
-            override fun onActivityStopped(activity: android.app.Activity) { visibleActivities-- }
+            override fun onActivityStopped(activity: android.app.Activity) {
+                visibleActivities--
+                appScope.launch { tidyNotifications() } // of what was just read
+            }
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit
             override fun onActivityResumed(activity: android.app.Activity) = Unit
             override fun onActivityPaused(activity: android.app.Activity) = Unit
@@ -222,9 +280,15 @@ class CemailApplication : Application() {
         // The copy on the phone keeps to its limit (only now, with nothing on screen yet).
         appScope.launch(Dispatchers.IO) {
             try { com.cemail.app.data.mail.LocalLimit.apply(database.messages(), java.io.File(filesDir, "inline")) } catch (e: Exception) { AppLog.e("storage", "could not trim the local copy", e) }
+            try { AttachmentCache.tidy(downloads, accountRepository.accounts.first().map { it.id }.toSet()) } catch (e: Exception) { AppLog.e("storage", "could not clear old downloads", e) }
         }
-        // The Outbox: the delivery always follows the earliest message waiting to be sent.
+        // The Outbox: what an earlier run left half way first; then the delivery always follows the earliest message waiting.
         appScope.launch {
+            try {
+                database.messages().recoverUnsent().forEach { tellSendProblem(it.accountId, it, com.cemail.app.data.mail.SendProblem.UNSURE) }
+            } catch (e: Exception) {
+                AppLog.e("outbox", "could not recover what was left half way", e)
+            }
             database.messages().nextSend().distinctUntilChanged().collect { com.cemail.app.sync.OutboxWorker.schedule(this@CemailApplication, it) }
         }
         // Pinned and snoozed marks of a restored backup go back on their messages as the sync brings them.

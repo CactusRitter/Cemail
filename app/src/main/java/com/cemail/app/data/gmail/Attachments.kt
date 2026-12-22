@@ -1,7 +1,17 @@
 package com.cemail.app.data.gmail
 
 /** A file attached to a received message, as listed by Gmail (the bytes are downloaded when it is opened). */
-data class AttachmentInfo(val attachmentId: String, val filename: String, val mimeType: String, val size: Int)
+data class AttachmentInfo(
+    val attachmentId: String,
+    val filename: String,
+    val mimeType: String,
+    val size: Int,
+    /** Its place among the attachments of the message: what tells apart two with the same name. */
+    val position: Int = 0,
+)
+
+/** Each attachment with its place in the list. */
+internal fun List<AttachmentInfo>.numbered(): List<AttachmentInfo> = mapIndexed { n, a -> a.copy(position = n) }
 
 /** A file the user is attaching to a message being written. */
 class OutAttachment(val name: String, val mimeType: String, val bytes: ByteArray) {
@@ -30,7 +40,7 @@ object AttachmentFinder {
             part.parts.forEach(::walk)
         }
         message.payload?.let(::walk)
-        return found
+        return found.numbered()
     }
 
     /** A name that is safe to use as a file name on the phone. */

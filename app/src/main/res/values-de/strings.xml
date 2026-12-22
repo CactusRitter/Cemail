@@ -77,7 +77,7 @@
     <string name="action_undo">Rückgängig</string>
     <string name="done_archived">Archiviert</string>
     <string name="done_trashed">In den Papierkorb verschoben</string>
-    <string name="done_sent">Nachricht gesendet</string>
+    <string name="done_sending">Nachricht wird gesendet</string>
     <string name="done_draft_saved">Entwurf gespeichert</string>
 
     <!-- Snooze -->
@@ -268,7 +268,7 @@
     <string name="eml_failed">Die Nachricht konnte nicht heruntergeladen werden. Prüfe deine Verbindung.</string>
     <string name="compose_signature_remove">Signatur weglassen</string>
     <string name="compose_quote_remove">Zitierte Nachricht weglassen</string>
-    <string name="compose_quote_gone">Die Nachricht, auf die du antwortest, existiert nicht mehr.</string>
+    <string name="compose_quote_gone">Die Nachricht, auf die du antwortest, wurde auf diesem Gerät nicht gefunden und wird deshalb nicht zitiert.</string>
     <string name="settings_signature_import">Aus einer Nachricht (.eml) oder .html-Datei importieren</string>
     <string name="settings_signature_remove">Entfernen</string>
     <string name="settings_signature_import_failed">Aus dieser Datei konnte keine Signatur gelesen werden.</string>
@@ -469,4 +469,18 @@
         <item quantity="other">%1$d weitere Termine in dieser Einladung</item>
     </plurals>
     <string name="invite_from_text">Im Text gefunden</string>
+
+    <!-- Nachrichten, die nur auf diesem Handy sind, und Konten, die nicht mehr funktionieren -->
+    <string name="undo_send_late">Zu spät zum Rückgängigmachen: Die Nachricht ist schon unterwegs.</string>
+    <string name="outbox_sending">Diese Nachricht wird gerade gesendet.</string>
+    <string name="draft_not_ready">Dieser Entwurf wird neu geladen. Öffne ihn gleich noch einmal.</string>
+    <string name="compose_recovered">Das ist die Nachricht, die du gerade geschrieben hast.</string>
+    <string name="notif_problems_name">Probleme</string>
+    <string name="notif_problems_body">Nachrichten, die nicht gesendet werden konnten, und Konten, bei denen du dich neu anmelden musst.</string>
+    <string name="send_failed_title">Nachricht nicht gesendet</string>
+    <string name="send_failed_body">„%1$s“ konnte nicht gesendet werden. Du findest sie in den Entwürfen.</string>
+    <string name="send_unsure_title">Die Nachricht wurde vielleicht nicht gesendet</string>
+    <string name="send_unsure_body">Beim Senden von „%1$s“ ist die Verbindung abgebrochen. Die Nachricht ist in den Entwürfen: Sieh unter „Gesendet“ nach, bevor du sie noch einmal sendest.</string>
+    <string name="sign_in_again_title">Melde dich bei %1$s neu an</string>
+    <string name="sign_in_again_body">Der Server akzeptiert die gespeicherte Anmeldung nicht mehr, deshalb kommen keine E-Mails dieses Kontos an. Füge das Konto unter Einstellungen, Konten erneut hinzu: Auf diesem Gerät geht nichts verloren.</string>
 </resources>

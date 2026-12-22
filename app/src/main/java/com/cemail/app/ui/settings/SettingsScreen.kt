@@ -361,7 +361,7 @@ private fun NotificationsPage(settings: AppSettings, repo: SettingsRepository) {
     if (settings.notifications) {
         TextAction(R.string.settings_notifications_test, MaterialTheme.colorScheme.primary) {
             (context.applicationContext as com.cemail.app.CemailApplication).notifier.show(
-                "test", null,
+                com.cemail.app.notify.MailActionReceiver.TEST_ACCOUNT, null,
                 listOf(com.cemail.app.data.mail.Mail(
                     0, resources.getString(R.string.notif_test_sender), "", resources.getString(R.string.notif_test_subject),
                     resources.getString(R.string.notif_test_body), System.currentTimeMillis(),

@@ -77,7 +77,7 @@
     <string name="action_undo">Deshacer</string>
     <string name="done_archived">Archivado</string>
     <string name="done_trashed">Movido a la papelera</string>
-    <string name="done_sent">Mensaje enviado</string>
+    <string name="done_sending">Enviando mensaje</string>
     <string name="done_draft_saved">Borrador guardado</string>
 
     <!-- Posponer -->
@@ -268,7 +268,7 @@
     <string name="eml_failed">No se pudo descargar el mensaje. Comprueba tu conexión.</string>
     <string name="compose_signature_remove">Quitar la firma de este mensaje</string>
     <string name="compose_quote_remove">Quitar el mensaje citado</string>
-    <string name="compose_quote_gone">El mensaje al que respondes ya no existe.</string>
+    <string name="compose_quote_gone">No se encuentra en este dispositivo el mensaje al que respondes, así que no se cita.</string>
     <string name="settings_signature_import">Importar desde un mensaje (.eml) o archivo .html</string>
     <string name="settings_signature_remove">Quitar</string>
     <string name="settings_signature_import_failed">No se pudo leer ninguna firma de ese archivo.</string>
@@ -469,4 +469,18 @@
         <item quantity="other">%1$d eventos más en esta invitación</item>
     </plurals>
     <string name="invite_from_text">Visto en el texto</string>
+
+    <!-- Mensajes que solo están en este móvil y cuentas que han dejado de funcionar -->
+    <string name="undo_send_late">Ya no se puede deshacer: el mensaje está saliendo.</string>
+    <string name="outbox_sending">Este mensaje se está enviando ahora mismo.</string>
+    <string name="draft_not_ready">Este borrador se está descargando otra vez. Ábrelo en un momento.</string>
+    <string name="compose_recovered">Este es el mensaje que estabas escribiendo.</string>
+    <string name="notif_problems_name">Problemas</string>
+    <string name="notif_problems_body">Mensajes que no se han podido enviar y cuentas en las que tienes que volver a entrar.</string>
+    <string name="send_failed_title">Mensaje no enviado</string>
+    <string name="send_failed_body">«%1$s» no se ha podido enviar. Está en Borradores.</string>
+    <string name="send_unsure_title">Puede que el mensaje no haya salido</string>
+    <string name="send_unsure_body">Se cortó la conexión al enviar «%1$s». Está en Borradores: mira en Enviados antes de volver a enviarlo.</string>
+    <string name="sign_in_again_title">Vuelve a entrar en %1$s</string>
+    <string name="sign_in_again_body">Su servidor ya no acepta la sesión guardada, así que no llega su correo. Añade la cuenta otra vez en Ajustes, Cuentas: no se pierde nada de este dispositivo.</string>
 </resources>

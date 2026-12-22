@@ -23,7 +23,18 @@ data class ParsedMessage(
     val html: String = "",
     /** Gmail's conversation id; messages of one conversation share it. */
     val threadId: String? = null,
+    /** Only for drafts: the copies, and the ids of the message it answers as "In-Reply-To\nReferences". */
+    val cc: String = "",
+    val bcc: String = "",
+    val replyRefs: String = "",
 )
+
+/**
+ * The recipients of a draft as the compose screen writes them: the addresses, without names. What has no address in it (a
+ * recipient half written) stays as it is.
+ */
+internal fun draftRecipients(header: String): String =
+    ReplyInfoParser.addresses(header).joinToString(", ").ifEmpty { header.trim() }
 
 /** Turns Gmail API messages into [ParsedMessage]. Pure Kotlin, covered by unit tests. */
 object GmailParser {
@@ -72,6 +83,9 @@ object GmailParser {
             labels = message.labelIds.toSet(),
             html = html.toString(),
             threadId = message.threadId,
+            cc = decodeWords(header("Cc")),
+            bcc = decodeWords(header("Bcc")),
+            replyRefs = header("In-Reply-To").trim() + "\n" + header("References").trim(),
         )
     }
 

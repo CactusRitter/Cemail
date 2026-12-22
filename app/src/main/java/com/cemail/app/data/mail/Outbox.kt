@@ -5,9 +5,10 @@ import com.cemail.app.data.gmail.OutAttachment
 import java.io.File
 
 /**
- * The files of messages waiting in the Outbox (scheduled, or in the few seconds of "undo send"): attachments and the
- * pictures of an HTML signature live here, one folder per message, until it is sent or cancelled. The text itself is
- * a row in the database.
+ * The files of the messages that are only on this phone: the ones waiting in the Outbox (scheduled, or in the few seconds
+ * of "undo send") and the drafts the server does not have as they are (saved without a connection, or a message that
+ * could not be sent). Attachments, the pictures of an HTML signature and the message as it was being written live here,
+ * one folder per message. The text itself is a row in the database.
  */
 object Outbox {
     private var root: File? = null
@@ -16,10 +17,16 @@ object Outbox {
         root = dir
     }
 
+    /** What the phone keeps of a message. [editable] is the compose screen's own copy of it (see `DraftJson`). */
+    class Kept(val attachments: List<OutAttachment>, val images: List<InlineImage>, val editable: String?)
+
     private fun dir(id: Long) = File(root ?: error("Outbox not initialised"), id.toString())
 
-    fun save(id: Long, attachments: List<OutAttachment>, images: List<InlineImage>) {
-        if (attachments.isEmpty() && images.isEmpty()) return
+    /** true if the phone keeps files of this message. */
+    fun holds(id: Long): Boolean = root != null && dir(id).exists()
+
+    fun save(id: Long, attachments: List<OutAttachment>, images: List<InlineImage>, editable: String? = null) {
+        if (attachments.isEmpty() && images.isEmpty() && editable == null) return
         val d = dir(id).apply { mkdirs() }
         File(d, "attachments.idx").writeText(attachments.mapIndexed { n, a ->
             File(d, "att_$n").writeBytes(a.bytes)
@@ -29,9 +36,10 @@ object Outbox {
             File(d, "img_$n").writeBytes(i.bytes)
             "$n\t${i.mimeType}\t${i.cid}"
         }.joinToString("\n"))
+        editable?.let { File(d, EDITABLE).writeText(it) }
     }
 
-    fun load(id: Long): Pair<List<OutAttachment>, List<InlineImage>> {
+    fun load(id: Long): Kept {
         val d = dir(id)
         val attachments = File(d, "attachments.idx").takeIf { it.exists() }?.readLines().orEmpty().filter { it.isNotBlank() }.mapNotNull { line ->
             val (n, mime, name) = line.split("\t", limit = 3).takeIf { it.size == 3 } ?: return@mapNotNull null
@@ -41,16 +49,28 @@ object Outbox {
             val (n, mime, cid) = line.split("\t", limit = 3).takeIf { it.size == 3 } ?: return@mapNotNull null
             File(d, "img_$n").takeIf { it.exists() }?.let { InlineImage(cid, mime, it.readBytes()) }
         }
-        return attachments to images
+        return Kept(attachments, images, File(d, EDITABLE).takeIf { it.exists() }?.readText())
     }
 
     fun delete(id: Long) {
-        dir(id).deleteRecursively()
+        if (root != null) dir(id).deleteRecursively()
     }
 
-    /** How long a message that cannot be sent (no connection) is retried before it falls back to Drafts. */
+    /** Files of messages that no longer exist (the app was closed between deleting the message and its files). */
+    fun tidy(alive: Set<Long>, now: Long = System.currentTimeMillis()) {
+        // Not the ones of the last hour: their message may have been saved after [alive] was looked up.
+        root?.listFiles().orEmpty().filter { it.name.toLongOrNull() !in alive && now - it.lastModified() > 60L * 60 * 1000 }
+            .forEach { it.deleteRecursively() }
+    }
+
+    private const val EDITABLE = "editable.json"
+
+    /** How long a message that cannot be sent is retried, from the first attempt, before it goes back to Drafts. */
     const val GIVE_UP_MILLIS = 30L * 60 * 1000
 
     /** Time between two attempts. */
     const val RETRY_MILLIS = 2L * 60 * 1000
+
+    /** How long after a message left the server is asked whether it has it, if nothing was heard back. */
+    const val ASK_AFTER_MILLIS = 60L * 1000
 }

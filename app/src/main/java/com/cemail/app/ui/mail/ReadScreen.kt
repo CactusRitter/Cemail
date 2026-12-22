@@ -185,7 +185,7 @@ fun ReadScreen(
                 subject = subject,
                 body = if (quote == null) "\n\n" + header + "\n" + quoted else "",
                 fromAccountId = mail.accountId.takeIf { it.isNotBlank() },
-                quoteHtml = quote, quoteCss = css, quoteHeader = header, quoteText = quoted, quoteShowImages = showImages,
+                quoteMark = quote?.let { com.cemail.app.data.mail.QuoteMark.of(mail) }, quoteHtml = quote, quoteCss = css, quoteHeader = header, quoteText = quoted, quoteShowImages = showImages,
             ),
             mail.id, all, forward,
         )
@@ -667,6 +667,8 @@ fun HtmlBody(page: String, showImages: Boolean, modifier: Modifier, darken: Bool
         },
         update = { web ->
             web.settings.blockNetworkImage = !showImages
+            // Nor anything else: a style sheet or a font of the sender's would also tell that the message was opened.
+            web.settings.blockNetworkLoads = !showImages
             // [hidden]: a Compose popup is open over the page, which the native view would otherwise paint above.
             web.visibility = if (hidden) android.view.View.INVISIBLE else android.view.View.VISIBLE
             val key = "$showImages|$page"

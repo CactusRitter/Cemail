@@ -98,6 +98,9 @@ android {
         buildConfig = true
     }
 
+    // Los tests de lógica escriben en el registro (android.util.Log no existe en la JVM), igual que en CeKit.
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     androidResources {
         // Genera locales_config.xml a partir de las carpetas values-xx → idioma por app en Ajustes (Android 13+).
         generateLocaleConfig = true

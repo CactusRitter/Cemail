@@ -6,7 +6,7 @@ Gmail no avisa a un móvil por sí solo. El camino que usa Cemail (coste cero, s
 Gmail ──watch──▶ Pub/Sub (tema gmail-push) ──push HTTPS──▶ Worker de Cloudflare ──FCM──▶ móvil ──▶ sincroniza
 ```
 
-1. La app llama a `users.watch` de Gmail con el tema `projects/cemail-514220/topics/gmail-push` (etiqueta INBOX). Dura unos 7 días, así que `PushRenewWorker` la renueva **cada día** (y al abrir la app).
+1. La app llama a `users.watch` de Gmail con el tema `projects/cemail-514220/topics/gmail-push` (etiqueta INBOX). Dura unos 7 días, así que `PushRenewWorker` la renueva **cada día**. Al arrancar la app solo se renueva lo que cambió o lleva más de 20 horas (`renewalDue`).
 2. Gmail publica `{emailAddress, historyId}` en el tema (la cuenta de servicio `gmail-api-push@system.gserviceaccount.com` tiene el rol *Publicador de Pub/Sub*).
 3. La suscripción `gmail-push-sub` (tipo push) llama a `POST /pubsub/<PUBSUB_SECRET>` del Worker.
 4. El Worker (`push-worker/worker.js`) busca en KV los tokens de FCM de esa dirección y manda un mensaje de datos de prioridad alta.

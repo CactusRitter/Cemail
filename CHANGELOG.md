@@ -4,6 +4,25 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Enviar: un mensaje se queda en «Programados» hasta que el servidor confirma que lo tiene; ya no aparece en Enviados sin haber salido. Si Android cierra la app a mitad o se corta la conexión, Cemail pregunta al servidor antes de volver a enviarlo, para no mandarlo dos veces. Si no se puede saber (con IMAP, casi siempre; con Outlook, si no aparece en Enviados), vuelve a Borradores y te avisa.
+- Enviar: un mensaje que no se puede enviar vuelve a Borradores entero, con sus adjuntos, y te avisa con una notificación. La media hora de intentos cuenta desde el primero, no desde la hora programada. El aviso al enviar dice ahora «Enviando mensaje».
+- La primera vez que se abra esta versión, los mensajes que una versión anterior dejó en Enviados sin haberlos enviado pasan a Borradores, con un aviso por cada uno.
+- Abrir un mensaje programado ya no lo recorta ni le quita el formato, la firma y la cita: se abre tal como lo escribiste.
+- Lo que estás escribiendo se guarda en el móvil al parar unos segundos y al salir de la app. Si Android la cierra, el mensaje vuelve a la pantalla al abrirla.
+- Borradores escritos en la web o en otro dispositivo: conservan Para, Cc y Cco (antes salía tu propio nombre) y, si los abres sin cambiar nada, no se vuelven a guardar.
+- Una respuesta guardada en Borradores cita siempre el mensaje correcto en cualquier dispositivo; si no lo encuentra, no cita nada. Las guardadas con versiones anteriores pierden la cita al abrirlas (tu texto no).
+- Los adjuntos de un borrador guardado sin conexión, o de una cuenta IMAP, ya no se pierden.
+- Compartir algo con Cemail mientras escribías otro mensaje mezclaba los dos textos: ya no.
+- Los correos pospuestos y fijados ya no desaparecen al llegar muchos correos nuevos. Al volver, un pospuesto sigue sin leer también en el servidor.
+- Archivar, borrar, marcar o destacar sin conexión: el cambio espera en el móvil y se envía en cuanto se puede. La sincronización completa (cada 6 horas) lo es ahora también en segundo plano.
+- «Deshacer» funciona también en Outlook e IMAP (el correo volvía a la lista y desaparecía al rato), y aunque se pulse muy deprisa.
+- IMAP: archivar y borrar funcionan también en los servidores antiguos que no saben mover mensajes.
+- Notificaciones: una por correo, agrupadas por cuenta, así que un correo nuevo ya no tapa el aviso del anterior; desaparecen al leer el correo aquí o en otro dispositivo. «Leído» y «Borrar» funcionan aunque Android hubiera cerrado la app, y abrir un correo desde su aviso lo marca como leído.
+- Si una cuenta necesita que vuelvas a entrar, te avisa (una vez, y otra a los tres días) y ya no retrasa la comprobación de las demás. Una contraseña IMAP cambiada se usa al momento.
+- Dos adjuntos con el mismo nombre ya no se confunden. Las descargas de más de 30 días y las de cuentas quitadas se borran solas.
+- Con las imágenes externas bloqueadas ya no se carga nada de internet al abrir un correo, tampoco hojas de estilo ni tipos de letra.
+- Por dentro: los avisos instantáneos se renuevan una vez al día y no cada vez que Android arranca la app.
+- Diagnóstico: el registro termina con un informe de salud (cuánto ocupa la app, cuántos correos y cambios pendientes hay), una línea al día.
 
 ## 3.3.0 — 2026-12-22
 - La tarjeta de un correo largo ya no asoma por las esquinas de la barra de abajo.

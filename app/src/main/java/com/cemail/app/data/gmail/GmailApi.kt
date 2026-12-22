@@ -21,6 +21,18 @@ fun interface AccessTokenProvider {
     suspend fun accessToken(): String?
 }
 
+/**
+ * Gets the token before a message leaves: if renewing it fails, the message surely was not sent. Once the request is on
+ * its way nobody can tell one lost connection from the other.
+ */
+internal suspend fun AccessTokenProvider.readyToSend() {
+    try {
+        accessToken()
+    } catch (e: IOException) {
+        throw com.cemail.app.data.mail.NotSentException(e)
+    }
+}
+
 /** What the sync and the actions need from Gmail. Tests use a fake of this interface. */
 interface GmailApi {
     suspend fun listMessageIds(query: String, max: Int): List<String>
@@ -160,6 +172,7 @@ class HttpGmailApi(
     }
 
     override suspend fun send(raw: ByteArray, threadId: String?) {
+        tokens.readyToSend()
         val url = BASE.newBuilder().addPathSegment("messages").addPathSegment("send").build()
         val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(raw)
         val body = json.encodeToString(SendRequest(encoded, threadId)).toRequestBody(jsonType)

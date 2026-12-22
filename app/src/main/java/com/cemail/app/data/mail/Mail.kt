@@ -35,7 +35,7 @@ data class Mail(
     val bodyHtml: String? = null,
     /** The account the message belongs to (empty for the demo store). */
     val accountId: String = "",
-    /** Files attached while writing; only used to send (they are not kept in saved drafts). */
+    /** Files attached while writing (a saved draft has them in its copy on the server, or in `Outbox` until it is there). */
     val outgoing: List<com.cemail.app.data.gmail.OutAttachment> = emptyList(),
     /** Copy and blind-copy recipients, and the formatted (HTML) text, used only when sending. */
     val cc: String = "",
@@ -49,6 +49,8 @@ data class Mail(
     val outgoingImages: List<com.cemail.app.data.gmail.InlineImage> = emptyList(),
     /** Outbox only: when the message is to be sent. */
     val sendAt: Long? = null,
+    /** The message as it was being written (see `DraftJson`), kept beside it in the Outbox so it opens again just like that. */
+    val editable: String? = null,
 ) {
     /** One-line summary for the list, as clean as in the notifications; what is written when nothing readable is left. */
     val preview: String get() = NotificationText.clean(body.take(PREVIEW_SOURCE), PREVIEW_MAX)

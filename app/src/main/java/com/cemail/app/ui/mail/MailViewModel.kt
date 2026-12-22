@@ -15,6 +15,8 @@ import com.cemail.app.data.gmail.SignatureHtml
 import com.cemail.app.data.mail.Mail
 import com.cemail.app.data.mail.MailBox
 import com.cemail.app.data.mail.MailRepository
+import com.cemail.app.data.mail.Outbox
+import com.cemail.app.data.mail.QuoteMark
 import com.cemail.app.data.mail.matches
 import com.cemail.app.data.mail.withKnownNames
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +29,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.util.Calendar
 
 /** Something the user just did, offered to be undone for a few seconds (Spark-style). */
@@ -41,9 +51,12 @@ data class UndoEvent(
     val restore: Draft? = null,
     /** How long the bar stays (an undoable send stays as long as its delay). */
     val durationMillis: Long = 5_000,
+    /** The address the message was sent from (with [restore]). */
+    val me: String = "",
 )
 
-/** A message being written. */
+/** A message being written. Saved as text (see [DraftJson]) while it is only on this phone. */
+@Serializable
 data class Draft(
     val to: String = "",
     val subject: String = "",
@@ -52,7 +65,7 @@ data class Draft(
     val bcc: String = "",
     /** The text with its formatting, as HTML (null while nothing is formatted or in plain replies). */
     val html: String? = null,
-    val attachments: List<OutAttachment> = emptyList(),
+    @Transient val attachments: List<OutAttachment> = emptyList(),
     /** Set while answering a message: which one, and the ids that keep the reply in its conversation. */
     val replyToId: Long? = null,
     /** true once the account's signature was put into the text, or deliberately left out (it is added only once). */
@@ -69,6 +82,8 @@ data class Draft(
     /** "On <date>, <name> wrote:" and the plain-text version of the original, for the plain half of the message. */
     val quoteHeader: String = "",
     val quoteText: String = "",
+    /** Which message [quoteHtml] is, for a saved draft to find it again on any device (see [QuoteMark]). */
+    val quoteMark: String? = null,
     /** The original's remote pictures are shown in the preview only if the reader had them on. */
     val quoteShowImages: Boolean = false,
     /** A reopened draft that answers a message: its original is being looked up (quotePending) or no longer exists (quoteMissing). */
@@ -91,6 +106,7 @@ private data class Ui(
     val selection: Set<Long> = emptySet(),
     val openId: Long? = null,
     val draft: Draft? = null,
+    val composeId: Int = 0,
     val snoozeTargets: Set<Long>? = null,
     val undo: UndoEvent? = null,
     val labelId: String? = null,
@@ -110,6 +126,8 @@ data class MailUiState(
     val selection: Set<Long> = emptySet(),
     val open: Mail? = null,
     val draft: Draft? = null,
+    /** Another number for each message that comes to the compose screen. */
+    val composeId: Int = 0,
     val snoozeTargets: Set<Long>? = null,
     val undo: UndoEvent? = null,
     val pinned: List<Mail> = emptyList(),
@@ -163,7 +181,7 @@ class MailViewModel(
             labels = labels, labelId = u.labelId, expanded = u.expanded, collapsedSections = u.collapsedSections,
             unreadByLabel = labels.associate { l -> l.id to mails.count { !it.read && l.id in it.labelIds && !it.discarded } },
             open = open,
-            draft = u.draft, snoozeTargets = u.snoozeTargets, undo = u.undo,
+            draft = u.draft, composeId = u.composeId, snoozeTargets = u.snoozeTargets, undo = u.undo,
             pinned = if (showPinned) shown.filter { it.pinned } else emptyList(),
             others = if (showPinned) shown.filter { !it.pinned } else shown,
             // The Trash shows no count (what is in it is not pending).
@@ -196,6 +214,27 @@ class MailViewModel(
     init {
         refresh()
         followSearch()
+        // A copy of what is being written, once the typing pauses (see ComposeCopy).
+        viewModelScope.launch { ui.map { it.draft }.distinctUntilChanged().debounce(2_000).collect { keepCopy() } }
+    }
+
+    /** A message is being written now ([state] tells it a moment later). */
+    val writing: Boolean get() = ui.value.draft != null
+
+    /** Saves the message being written on this phone (the app is leaving the screen, or the typing stopped). */
+    fun keepCopy(): Job = viewModelScope.launch { withContext(NonCancellable) { ComposeCopy.save { ui.value.draft } } }
+
+    /** Brings back what was being written when Android ended the app, if it did. True if there was something. */
+    suspend fun recoverDraft(me: String): Boolean = withContext(NonCancellable) {
+        val draft = ComposeCopy.leftover() ?: return@withContext false
+        if (writing) {
+            putAway(draft, me) // the screen is taken: it goes to Drafts
+        } else {
+            val job = fetchFiles(draft)
+            show(draft)
+            job?.start()
+        }
+        true
     }
 
     /**
@@ -358,16 +397,33 @@ class MailViewModel(
         val u = ui.value.undo ?: return
         com.ce.kit.log.AppLog.i("undo", "restoring ${u.previous.size} message(s), folder before: ${u.previous.map { it.folder }}")
         if (u.previous.isNotEmpty()) repo.restore(u.previous)
-        u.cancelSend?.let { id ->
-            sender(u.restore?.fromAccountId).cancelScheduled(id)
-            u.restore?.let { draft -> ui.update { it.copy(draft = draft) } }
-        }
         ui.update { it.copy(undo = null) }
+        u.cancelSend?.let { id ->
+            viewModelScope.launch {
+                // Another message was begun in these seconds: it goes to Drafts, the screen is for this one.
+                ui.value.draft?.let { other -> ui.update { it.copy(draft = null) }; putAway(other, u.me) }
+                u.restore?.let { draft -> ComposeCopy.save { draft } } // before it leaves the Outbox: never in memory only
+                if (!sender(u.restore?.fromAccountId).takeBack(id)) {
+                    ComposeCopy.clear()
+                    ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.undo_send_late, emptyList())) }
+                    return@launch
+                }
+                u.restore?.let { show(it) }
+            }
+        }
     }
     fun dismissUndo(id: Long) = ui.update { if (it.undo?.id == id) it.copy(undo = null) else it }
 
     // --- compose ---
-    fun newDraft(draft: Draft = Draft()) = ui.update { it.copy(draft = draft) }
+    fun newDraft(draft: Draft = Draft()) = show(draft)
+
+    /** Puts another message on the compose screen; [saved]: just as it is in Drafts. */
+    private fun show(draft: Draft, saved: Boolean = false) {
+        untouched = null
+        waitingForEditor = saved
+        // The number makes the screen anew: the text editor of the message before would write its text into this one.
+        ui.update { it.copy(draft = draft, composeId = it.composeId + 1) }
+    }
 
     /**
      * Opens the compose screen at once with [base] (quoted text, subject), then, if the message's headers can be
@@ -375,7 +431,7 @@ class MailViewModel(
      * [all] = "reply all"; a forward ([forward]) starts a new conversation with nobody filled in.
      */
     fun startReply(base: Draft, messageId: Long, all: Boolean, forward: Boolean) {
-        ui.update { it.copy(draft = base.copy(replyToId = messageId)) }
+        show(base.copy(replyToId = messageId))
         if (forward) return
         viewModelScope.launch {
             val (info, me) = repo.replyInfo(messageId) ?: return@launch
@@ -399,6 +455,7 @@ class MailViewModel(
         val d = ui.value.draft ?: return
         ui.update { it.copy(draft = null) }
         dropSavedDraft(d)
+        viewModelScope.launch { withContext(NonCancellable) { ComposeCopy.clear() } }
     }
 
     /** Changes the draft being written from its latest state (several fields can be edited at the same time). */
@@ -409,42 +466,73 @@ class MailViewModel(
      * replaces it with the new text and sending deletes it, so there is never more than one copy of a draft.
      */
     fun editDraft(mail: Mail) {
-        val savedHtml = mail.bodyHtml?.takeIf { h -> h.isNotBlank() }
-        val quotedId = savedHtml?.let { h -> QUOTE_MARK.find(h)?.groupValues?.get(1)?.toLongOrNull() }
-        // The signature is not saved in a draft, only that it had one: it is put back as the account has it now.
-        val signed = savedHtml?.contains(SIGNATURE_MARK_FOUND) != true
-        // A scheduled message is taken out of the Outbox; its attachments come back into the editor.
-        val fromOutbox = mail.folder == Folder.OUTBOX
-        val attachments = if (fromOutbox) {
-            com.cemail.app.data.mail.Outbox.load(mail.id).first.also { repo.cancelScheduled(mail.id) }
-        } else {
-            emptyList()
+        if (mail.folder == Folder.DRAFTS && mail.bodyHtml == null) {
+            // Being read again from the server: what the phone has of it is not good to be edited (nor saved over it).
+            ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.draft_not_ready, emptyList())) }
+            refresh()
+            return
         }
-        // A draft's attachments are kept in its copy on the server: they are fetched again, and saving waits for them.
-        val fetching = mail.hasAttachment && !fromOutbox
-        draftFiles = if (fetching) viewModelScope.async { savedFiles(mail.id) } else null
-        ui.update {
-            it.copy(
-                draft = Draft(
-                    to = mail.senderName, subject = mail.subject, body = mail.body,
-                    cc = mail.cc, bcc = mail.bcc, html = savedHtml?.replace(QUOTE_MARK, "")?.replace(SIGNATURE_MARK_FOUND, ""), attachments = attachments,
-                    replyToId = quotedId, quotePending = quotedId != null,
-                    savedId = mail.id.takeIf { !fromOutbox }, savedAccountId = mail.accountId.takeIf { !fromOutbox },
-                    signed = signed, attachmentsPending = fetching, fromAccountId = mail.accountId.takeIf { id -> id.isNotBlank() }, threadId = mail.threadId, inReplyTo = mail.inReplyTo, references = mail.references,
-                ),
+        viewModelScope.launch {
+            val fromOutbox = mail.folder == Folder.OUTBOX
+            // What the phone keeps of a message that only it has: scheduled, or a draft that did not get to the server.
+            val kept = if (Outbox.holds(mail.id)) withContext(Dispatchers.IO) { Outbox.load(mail.id) } else null
+            // The list holds only the start of a scheduled message: opened from it, the rest was lost.
+            val whole = if (fromOutbox && kept?.editable == null) repo.full(mail.id) ?: return@launch else mail
+            val draft = (kept?.editable?.let(DraftJson::decode) ?: savedDraft(whole)).copy(
+                attachments = kept?.attachments.orEmpty(),
+                savedId = mail.id.takeIf { !fromOutbox }, savedAccountId = mail.accountId.takeIf { !fromOutbox },
+                // The attachments of a draft are kept in its copy on the server: they are fetched again, and saving waits for them.
+                attachmentsPending = mail.hasAttachment && !fromOutbox && kept?.attachments.isNullOrEmpty(), attachmentsMissing = false,
             )
-        }
-        // Only once the draft is on screen: the files may already be there.
-        draftFiles?.let { job ->
-            viewModelScope.launch {
-                val (files, complete) = job.await()
-                editDraft { d ->
-                    if (d.savedId != mail.id || !d.attachmentsPending) d
-                    else d.copy(attachments = files + d.attachments, attachmentsPending = false, attachmentsMissing = !complete)
+            // A scheduled message is taken out of the Outbox, unless it is just being sent.
+            if (fromOutbox) {
+                ComposeCopy.save { draft } // first: it will be nowhere else
+                if (!repo.takeBack(mail.id)) {
+                    ComposeCopy.clear()
+                    ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.outbox_sending, emptyList())) }
+                    return@launch
                 }
+            }
+            val job = fetchFiles(draft)
+            show(draft, saved = !fromOutbox)
+            job?.start() // only once the draft is on screen: the files may already be there
+        }
+    }
+
+    /** A saved draft as the compose screen edits it. */
+    private fun savedDraft(mail: Mail): Draft {
+        val savedHtml = mail.bodyHtml?.takeIf { h -> h.isNotBlank() }
+        val quoteMark = savedHtml?.let { h -> QUOTE_MARK.find(h)?.groupValues?.get(1) }
+        return Draft(
+            to = mail.senderName, subject = mail.subject, body = mail.body,
+            cc = mail.cc, bcc = mail.bcc, html = savedHtml?.replace(QUOTE_MARK, "")?.replace(SIGNATURE_MARK_FOUND, ""),
+            quoteMark = quoteMark, quotePending = quoteMark != null,
+            // The signature is not saved in a draft, only that it had one: it is put back as the account has it now.
+            signed = savedHtml?.contains(SIGNATURE_MARK_FOUND) != true,
+            fromAccountId = mail.accountId.takeIf { id -> id.isNotBlank() }, threadId = mail.threadId, inReplyTo = mail.inReplyTo, references = mail.references,
+        )
+    }
+
+    /** Starts fetching the attachments a reopened draft still lacks; they join it on screen as soon as they come. */
+    private fun fetchFiles(draft: Draft): Job? {
+        val id = draft.savedId.takeIf { draft.attachmentsPending }
+        if (id == null) {
+            draftFiles = null
+            return null
+        }
+        val files = viewModelScope.async { savedFiles(id) }
+        draftFiles = files
+        return viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val (found, complete) = files.await()
+            editDraft { d ->
+                if (d.savedId != id || !d.attachmentsPending) d
+                else d.copy(attachments = found + d.attachments, attachmentsPending = false, attachmentsMissing = !complete)
             }
         }
     }
+
+    /** The message a reopened reply quotes, whole; null if it is not on this phone or cannot be told for sure. */
+    suspend fun quoted(mark: String): Mail? = QuoteMark.find(mark, repo.loaded())?.let { repo.full(it.id) }
 
     /** The attachments of the saved message [id], read from its copy on the server, and whether all of them came. */
     private suspend fun savedFiles(id: Long): Pair<List<OutAttachment>, Boolean> {
@@ -455,19 +543,45 @@ class MailViewModel(
         return files to (files.size == listed.size)
     }
 
+    /**
+     * What the user can change of the draft reopened from Drafts, as the editor first showed it: closed without touching
+     * it, it is left alone. Saving it would replace what another app wrote with only what this editor understands of it.
+     */
+    private var untouched: List<Any?>? = null
+    private var waitingForEditor = false
+
+    private fun Draft.edits() = listOf(
+        savedId, cleanRecipients(to), cleanRecipients(cc), cleanRecipients(bcc), subject, body, html, signatureHtml, fromAccountId,
+        quoteHtml != null || quotePending || quoteMissing,
+    )
+
+    /** The editor shows the text of the draft (called again if the screen is made again: only the first time counts). */
+    fun editorReady() {
+        if (waitingForEditor) untouched = ui.value.draft?.edits()
+        waitingForEditor = false
+    }
+
     /** The attachments of the draft being fetched when it was reopened (null: none to fetch). */
     private var draftFiles: kotlinx.coroutines.Deferred<Pair<List<OutAttachment>, Boolean>>? = null
 
     /**
      * Runs [action] with the draft once its saved attachments are in: they are not lost when the message is closed
-     * or sent before they arrived.
+     * or sent before they arrived. It runs to the end even if the screen goes away meanwhile, and only then is the copy of
+     * what was being written (see [ComposeCopy]) no longer needed.
      */
-    private fun withFiles(d: Draft, action: (Draft) -> Unit) {
-        val job = draftFiles?.takeIf { d.attachmentsPending }
-        if (job == null) return action(d)
-        viewModelScope.launch {
-            val (files, complete) = job.await()
-            action(d.copy(attachments = files + d.attachments, attachmentsPending = false, attachmentsMissing = !complete))
+    private suspend fun withFiles(d: Draft, action: suspend (Draft) -> Unit) = withContext(NonCancellable) {
+        var whole = d
+        try {
+            draftFiles?.takeIf { d.attachmentsPending }?.let { job ->
+                val (files, complete) = try { job.await() } catch (_: CancellationException) { emptyList<OutAttachment>() to false }
+                whole = d.copy(attachments = files + d.attachments, attachmentsPending = false, attachmentsMissing = !complete)
+            }
+            action(whole)
+            if (!writing) ComposeCopy.clear()
+        } catch (e: Exception) {
+            // It could not be stored (no room left, say): back on the screen instead of lost.
+            com.ce.kit.log.AppLog.e("draft", "the message could not be saved", e)
+            if (!writing) show(whole)
         }
     }
 
@@ -475,18 +589,23 @@ class MailViewModel(
     fun closeCompose(me: String) {
         val draft = ui.value.draft ?: return
         ui.update { it.copy(draft = null) }
-        withFiles(draft) { d -> keepDraft(d, me) }
+        viewModelScope.launch {
+            if (draft.savedId != null && draft.edits() == untouched) withContext(NonCancellable) { ComposeCopy.clear() }
+            else putAway(draft, me)
+        }
     }
 
-    private fun keepDraft(d: Draft, me: String) {
-        if (d.to.isNotBlank() || d.subject.isNotBlank() || d.body.isNotBlank()) {
+    private suspend fun putAway(draft: Draft, me: String) = withFiles(draft) { d -> keepDraft(d, me) }
+
+    private suspend fun keepDraft(d: Draft, me: String) {
+        if (d.hasContent) {
             val store = sender(d.fromAccountId)
             // Saved once, on leaving (never while typing), in place of the copy it was reopened from: one draft only.
             val sameAccount = d.savedId != null && d.savedAccountId.orEmpty() == d.fromAccountId.orEmpty()
             // Attachments that could not be fetched again: the old copy, which has them, is kept beside the new one.
             val replace = d.savedId.takeIf { sameAccount && !d.attachmentsMissing }
-            if (d.savedId != null && !sameAccount && !d.attachmentsMissing) sender(d.savedAccountId).discardDraft(d.savedId)
             store.saveDraft(d.toMail(store.nextId(), me, Folder.DRAFTS), replacing = replace)
+            if (d.savedId != null && !sameAccount && !d.attachmentsMissing) sender(d.savedAccountId).discardDraft(d.savedId)
             ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.done_draft_saved, emptyList())) }
         } else if (d.savedId != null && !d.attachmentsMissing) {
             // Everything was erased: the draft goes away instead of staying empty.
@@ -502,38 +621,31 @@ class MailViewModel(
     }
 
     /**
-     * Sends the message. With an undo delay ([undoMillis]) or a chosen time ([at]) it waits in the Outbox first: it is
-     * a saved row, so it goes out even if the app closes meanwhile, and Undo takes it back into the editor.
+     * Sends the message. It always goes through the Outbox: it is a saved row, so it goes out even if the app closes
+     * meanwhile, and it stays there until the server has it. With an undo delay ([undoMillis]) or a chosen time ([at]) it
+     * waits there first, and Undo takes it back into the editor.
      */
     fun send(me: String, undoMillis: Long = 0, at: Long? = null) {
         val draft = ui.value.draft ?: return
         ui.update { it.copy(draft = null) }
-        withFiles(draft) { d -> deliver(d, me, undoMillis, at) }
+        viewModelScope.launch { withFiles(draft) { d -> deliver(d, me, undoMillis, at) } }
     }
 
-    private fun deliver(d: Draft, me: String, undoMillis: Long, at: Long?) {
+    private suspend fun deliver(d: Draft, me: String, undoMillis: Long, at: Long?) {
         val store = sender(d.fromAccountId)
-        val mail = d.toMail(store.nextId(), me, Folder.SENT)
-        val sendAt = at ?: undoMillis.takeIf { it > 0 }?.let { System.currentTimeMillis() + it }
-        dropSavedDraft(d)
         // Undo brings the text back as a new draft-to-be (its old saved copy is gone).
         val restoreDraft = d.copy(savedId = null, savedAccountId = null)
-        if (sendAt == null) {
-            // send() puts it in Sent at once and delivers it (a failure leaves it in Drafts).
-            store.send(mail)
-            ui.update { it.copy(undo = UndoEvent(++undoCounter, R.string.done_sent, emptyList())) }
-            return
-        }
-        viewModelScope.launch {
-            val id = store.schedule(mail, sendAt)
-            ui.update {
-                it.copy(
-                    undo = UndoEvent(
-                        ++undoCounter, if (at != null) R.string.done_scheduled else R.string.done_sent, emptyList(),
-                        cancelSend = id, restore = restoreDraft, durationMillis = if (at != null) 8_000 else maxOf(5_000, undoMillis),
-                    ),
-                )
-            }
+        val mail = d.toMail(store.nextId(), me, Folder.SENT).copy(editable = DraftJson.encode(restoreDraft))
+        val id = store.schedule(mail, at ?: (System.currentTimeMillis() + undoMillis))
+        dropSavedDraft(d) // only now that it is safe in the Outbox
+        ui.update {
+            it.copy(
+                undo = UndoEvent(
+                    ++undoCounter, if (at != null) R.string.done_scheduled else R.string.done_sending, emptyList(),
+                    cancelSend = id.takeIf { at != null || undoMillis > 0 }, restore = restoreDraft,
+                    durationMillis = if (at != null) 8_000 else maxOf(5_000, undoMillis), me = me,
+                ),
+            )
         }
     }
 
@@ -551,9 +663,10 @@ class MailViewModel(
             images = inline
             finalBody = body.trimEnd() + "\n\n-- \n" + SignatureHtml.toText(signature)
         }
-        if (folder == Folder.DRAFTS && replyToId != null && (quoteHtml != null || quotePending)) {
-            // A saved draft keeps only a mark of the message it answers; the original is looked up again when it is reopened.
-            finalHtml = (finalHtml ?: SignatureHtml.plainToHtml(finalBody)) + QUOTE_MARK_PREFIX + replyToId + QUOTE_MARK_SUFFIX
+        if (folder == Folder.DRAFTS && quoteMark != null && (quoteHtml != null || quotePending || quoteMissing)) {
+            // A saved draft keeps only a mark of the message it answers; the original is looked up again when it is reopened
+            // (perhaps on another device, that has it although this one does not).
+            finalHtml = (finalHtml ?: SignatureHtml.plainToHtml(finalBody)) + QUOTE_MARK_PREFIX + quoteMark + QUOTE_MARK_SUFFIX
         } else quoteHtml?.let { quote ->
             val (merged, inline) = SignatureHtml.appendQuote(finalHtml ?: SignatureHtml.plainToHtml(finalBody), quoteHeader, quote)
             finalHtml = merged
@@ -575,11 +688,15 @@ class MailViewModel(
         val d = ui.value.draft ?: return true
         var total = d.attachments.sumOf { it.size.toLong() }
         val accepted = files.filter { f -> (total + f.size <= MAX_ATTACHMENT_BYTES).also { ok -> if (ok) total += f.size } }
+        untouched = null
         ui.update { it.copy(draft = d.copy(attachments = d.attachments + accepted)) }
         return accepted.size == files.size
     }
 
-    fun detach(file: OutAttachment) = ui.update { s -> s.draft?.let { s.copy(draft = it.copy(attachments = it.attachments - file)) } ?: s }
+    fun detach(file: OutAttachment) {
+        untouched = null
+        ui.update { s -> s.draft?.let { s.copy(draft = it.copy(attachments = it.attachments - file)) } ?: s }
+    }
 
     suspend fun attachments(id: Long): List<AttachmentInfo> = repo.attachments(id)
     suspend fun attachmentFile(id: Long, attachment: AttachmentInfo): java.io.File? = repo.attachmentFile(id, attachment)
@@ -649,4 +766,4 @@ const val QUOTE_MARK_SUFFIX = "\"></div>"
 /** In a saved draft: it ends with the account's signature (added again when it is reopened). */
 const val SIGNATURE_MARK = "<div data-cemail-signature=\"\"></div>"
 private val SIGNATURE_MARK_FOUND = Regex("""<div data-cemail-signature(?:="")?></div>""")
-private val QUOTE_MARK = Regex("""<div data-cemail-quote="(\d+)"></div>""")
+private val QUOTE_MARK = Regex("""<div data-cemail-quote="([^"]*)"></div>""")

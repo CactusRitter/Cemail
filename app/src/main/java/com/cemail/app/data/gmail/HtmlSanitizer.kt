@@ -24,6 +24,7 @@ object HtmlSanitizer {
     private val CSS_URL = Regex("""url\s*\([^)]*\)""", RegexOption.IGNORE_CASE)
     private val REMOTE_CSS_URL = Regex("""url\s*\(\s*['"]?https?://""", RegexOption.IGNORE_CASE)
     private val FONT_FACE = Regex("""@font-face\s*\{[^}]*\}""", RegexOption.IGNORE_CASE)
+    private val COMMENT = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
     private val IMPORT =Regex("""@import[^;]*;?""", RegexOption.IGNORE_CASE)
 
     /**
@@ -83,10 +84,20 @@ object HtmlSanitizer {
      */
     fun styles(html: String): String =
         Jsoup.parse(html).select("style").joinToString("\n") { it.data() }
-            .replace(IMPORT, "")
-            .replace(FONT_FACE, "")
+            .replace(COMMENT, "") // "@font-face/**/{" is a font too
+            .without(IMPORT, FONT_FACE)
             .replace(CSS_URL) { m -> if (REMOTE_CSS_URL.containsMatchIn(m.value)) m.value else "none" }
             .replace("<", "")
+
+    /** Until nothing is left: "@im@import;port" is an import once the one inside it is taken out. */
+    private fun String.without(vararg patterns: Regex): String {
+        var text = this
+        while (true) {
+            val next = patterns.fold(text) { t, pattern -> t.replace(pattern, "") }
+            if (next == text) return text
+            text = next
+        }
+    }
 
     /**
      * The page the WebView loads: viewport, readable defaults, the message's (safe) [css] and the sanitized

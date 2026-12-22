@@ -48,6 +48,7 @@ object Push {
     private val client = com.ce.kit.net.CeHttp.client
     private val json = "application/json; charset=utf-8".toMediaType()
     private val lock = Mutex()
+    private const val RELAY = "relay"
 
     /** Starts Firebase from BuildConfig (no google-services file, so no keys in git). */
     fun initFirebase(context: Context) {
@@ -81,10 +82,10 @@ object Push {
 
     /**
      * Brings both ends in line: this phone's token is registered at the relay for the Gmail accounts (none when
-     * [enabled] is false), and every Gmail account is told to publish (or to stop). Safe to call as often as wanted;
-     * the daily [PushRenewWorker] calls it because Gmail's watch lasts about a week.
+     * [enabled] is false), and every Gmail account is told to publish (or to stop). Safe to call as often as wanted: what is
+     * already in place is left alone, unless [force] (the daily [PushRenewWorker], because Gmail's watch lasts about a week).
      */
-    suspend fun sync(app: CemailApplication, enabled: Boolean): Boolean = lock.withLock {
+    suspend fun sync(app: CemailApplication, enabled: Boolean, force: Boolean = false): Boolean = lock.withLock {
         withContext(Dispatchers.IO) {
             if (!available) return@withContext true
             initFirebase(app)
@@ -93,11 +94,25 @@ object Push {
             val previous = prefs.getStringSet("emails", emptySet()).orEmpty()
             val emails = if (enabled) accounts.map { it.email.lowercase() } else emptyList()
             val token = token() ?: return@withContext false
-            var ok = register(token, emails, previous.toList())
-            if (ok) prefs.edit().putStringSet("emails", emails.toSet()).apply()
+            val now = System.currentTimeMillis()
+            fun due(what: String, wanted: String) =
+                force || renewalDue(wanted, prefs.getString("told.$what", null), prefs.getLong("at.$what", 0L), now)
+            fun told(what: String, wanted: String) = prefs.edit().putString("told.$what", wanted).putLong("at.$what", now).apply()
+
+            var ok = true
+            val registration = (listOf(token) + emails.sorted()).hashCode().toString()
+            if (due(RELAY, registration)) {
+                ok = register(token, emails, previous.toList())
+                if (ok) {
+                    prefs.edit().putStringSet("emails", emails.toSet()).apply()
+                    told(RELAY, registration)
+                }
+            }
             for (account in accounts) {
+                if (!due(account.id, enabled.toString())) continue
                 try {
                     app.mailRepositoryFor(account.id).setPush(if (enabled) BuildConfig.PUBSUB_TOPIC else null)
+                    told(account.id, enabled.toString())
                     AppLog.i("push", "...${account.id.takeLast(4)} ${account.provider} ${if (enabled) "watching" else "stopped"}")
                 } catch (e: Exception) {
                     ok = false
@@ -107,6 +122,10 @@ object Push {
             ok
         }
     }
+
+    /** Signed in again, or removed: what its server was told may be gone, so it is told again the next time. */
+    fun forget(context: Context, accountId: String) =
+        context.getSharedPreferences("push", Context.MODE_PRIVATE).edit().remove("told.$accountId").remove("at.$accountId").apply()
 
     /** The address Microsoft Graph calls with change notifications (the relay's /graph). */
     fun graphUrl(): String = BuildConfig.PUSH_URL.trimEnd('/') + "/graph"
@@ -145,6 +164,16 @@ object Push {
     }
 }
 
+/** How long what was told to a server is good for (Gmail's watch lasts a week, Microsoft's subscription under 3 days). */
+private const val RENEW_MILLIS = 20L * 60 * 60 * 1000
+
+/**
+ * Whether something has to be told to a server again: it is not what it was told ([told], at [at]), or that was long ago.
+ * The app starts many times a day (Android ends it to save battery) and used to register everything each time.
+ */
+internal fun renewalDue(wanted: String, told: String?, at: Long, now: Long): Boolean =
+    wanted != told || now - at !in 0 until RENEW_MILLIS
+
 /** Receives the wake-up and syncs the account it names. */
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -162,6 +191,7 @@ class PushService : FirebaseMessagingService() {
             withTimeoutOrNull(20_000) {
                 val account = app.accountRepository.accounts.first().firstOrNull { it.email.equals(email, ignoreCase = true) }
                 account?.let { app.mailRepositoryFor(it.id).refresh(quick = true) }
+                app.tidyNotifications() // read on another device meanwhile
             }
         }
     }
@@ -171,7 +201,7 @@ class PushService : FirebaseMessagingService() {
 class PushRenewWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as CemailApplication
-        return if (Push.sync(app, app.settings.state.value.pushEnabled)) Result.success() else Result.retry()
+        return if (Push.sync(app, app.settings.state.value.pushEnabled, force = true)) Result.success() else Result.retry()
     }
 
     companion object {
