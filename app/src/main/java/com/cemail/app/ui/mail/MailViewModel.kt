@@ -359,6 +359,7 @@ class MailViewModel(
 
     fun archive(ids: Set<Long>) = act(ids, R.string.done_archived, true) { it.copy(folder = Folder.ARCHIVE, snoozedUntil = null) }
     fun trash(ids: Set<Long>) = act(ids, R.string.done_trashed, true) { it.copy(folder = Folder.TRASH, snoozedUntil = null) }
+    val canEmptyFolder: Boolean get() = repo.canEmptyFolder
     /** Deletes everything in the Trash or Spam for good (the screen asked first); tells how it went. */
     fun emptyFolder(box: MailBox) {
         val folder = when (box) {

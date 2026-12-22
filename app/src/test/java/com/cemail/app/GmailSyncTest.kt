@@ -53,7 +53,6 @@ class GmailSyncTest {
         override suspend fun getHeaders(id: String, names: List<String>) = emptyMap<String, String>()
         override suspend fun getRaw(id: String) = ByteArray(0)
         override suspend fun send(raw: ByteArray, threadId: String?) = Unit
-        override suspend fun batchDelete(ids: List<String>) = Unit
         override suspend fun currentHistoryId() = "2"
         override suspend fun changesSince(historyId: String) = MailboxChanges(emptySet(), emptySet(), emptySet(), "2")
     }

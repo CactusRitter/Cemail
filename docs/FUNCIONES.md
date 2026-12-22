@@ -24,7 +24,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/` (salvo `push-worker/`, en 
 
 ## Bandeja y organización
 - Bandeja unificada; Recibidos, Enviados, Borradores, Salida, Programados, Pospuestos, Destacados, Spam, Papelera, Archivo (ui/mail/MailApp.kt, ListScreen.kt)
-- Etiquetas y subetiquetas (ui/mail/LabelSection.kt); tirar para actualizar; vaciar papelera y spam
+- Etiquetas y subetiquetas (ui/mail/LabelSection.kt); tirar para actualizar; vaciar papelera y spam (en Outlook e IMAP)
 - Gmail: abrir Archivo o tirar en él trae todo lo archivado desde la última vez (máx. 500; la primera, 50) aunque la etiqueta no se sincronice (`refreshArchive`, `after:`); aparecen también en la etiqueta, sin aviso
 - No leídos: escalón 3D de la tarjeta (relleno algo más claro y un muro grueso debajo). Es intencionado, pedido expresamente: las franjas bajo esas filas no son un fallo
 - Gestos izquierdo/derecho configurables (data/SwipeAction.kt); deshacer archivar, borrar y spam
@@ -143,5 +143,5 @@ VIP, horas de silencio, plantillas, respuestas rápidas, bloqueo con huella, cop
 - Un borrador reabierto no trae su firma HTML dentro del texto: vuelve debajo, con la actual de la cuenta, y si se quitó con la X sigue quitada (ui/mail/ComposeScreen.kt)
 - Un adjunto que es una aplicación (.apk y similares, aunque vengan disfrazados) no se abre desde el correo; se puede guardar con Compartir (data/gmail/Attachments.kt `isApp`)
 - Las marcas de fijado y pospuesto de una copia restaurada tardan en aparecer hasta que la sincronización trae esos correos (hasta 30 días) (data/backup/Backup.kt)
-- «Vaciar la papelera/el spam» en Gmail pide borrar por lote con el permiso gmail.modify; el changelog 0.30.0 dice que Google puede rechazarlo, y entonces sale «el servidor lo rechazó» (data/mail/RoomMailRepository.kt `emptyFolder`, data/auth/AuthConfig.kt)
+- En Gmail no hay botón de vaciar la papelera ni el spam: exigiría acceso total al correo, y Gmail las vacía sola a los 30 días (data/mail/MailRepository.kt `canEmptyFolder`)
 - El botón «Echar un vistazo con mensajes de ejemplo» solo existe en las compilaciones de depuración (ui/account/SignInScreen.kt)

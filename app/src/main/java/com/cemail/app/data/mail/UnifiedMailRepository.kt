@@ -107,6 +107,7 @@ class UnifiedMailRepository(private val accounts: List<MailRepository>, scope: C
     override suspend fun takeBack(id: Long): Boolean = accounts.any { it.takeBack(id) }
     override suspend fun deliver(id: Long): Boolean = accounts.any { it.deliver(id) }
 
+    override val canEmptyFolder: Boolean get() = accounts.all { it.canEmptyFolder }
     override suspend fun emptyFolder(folder: Folder): Boolean = coroutineScope {
         accounts.map { async { it.emptyFolder(folder) } }.awaitAll().all { it }
     }

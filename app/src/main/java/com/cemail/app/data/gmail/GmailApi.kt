@@ -67,9 +67,6 @@ interface GmailApi {
     /** Deletes for good the draft whose message is [messageId] (after sending it, or when it is thrown away). */
     suspend fun deleteDraft(messageId: String) {}
 
-    /** Deletes messages for good (needs Gmail's full-access scope, not just "modify"). */
-    suspend fun batchDelete(ids: List<String>)
-
     /**
      * Asks Gmail to publish a note to the Pub/Sub topic [topicName] whenever the Inbox changes (the push). It lasts about
      * a week, so it is asked again every day. [stopWatching] ends it.
@@ -208,12 +205,6 @@ class HttpGmailApi(
             page = list.nextPageToken
         } while (page != null)
         return null
-    }
-
-    override suspend fun batchDelete(ids: List<String>) {
-        if (ids.isEmpty()) return
-        val url = BASE.newBuilder().addPathSegment("messages").addPathSegment("batchDelete").build()
-        call(Request.Builder().url(url).post(json.encodeToString(BatchDeleteRequest(ids)).toRequestBody(jsonType)).build())
     }
 
     override suspend fun watch(topicName: String) {

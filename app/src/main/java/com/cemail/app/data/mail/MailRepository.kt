@@ -122,6 +122,9 @@ interface MailRepository {
      */
     suspend fun searchServer(query: String): Int = 0
 
+    /** Whether [emptyFolder] can work. Not in Gmail: deleting for good asks for full access to the mailbox, and Gmail empties both by itself after 30 days. */
+    val canEmptyFolder: Boolean get() = true
+
     /** Deletes for good everything in the Trash or Spam folder. false if the server refused (nothing is removed then). */
     suspend fun emptyFolder(folder: Folder): Boolean
 

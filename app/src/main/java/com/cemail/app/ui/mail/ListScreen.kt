@@ -261,7 +261,7 @@ fun ListScreen(
                     }
                 }
             }
-            if ((state.box == MailBox.TRASH || state.box == MailBox.SPAM) && state.labelId == null && state.query.isBlank() && !empty) {
+            if (vm.canEmptyFolder && (state.box == MailBox.TRASH || state.box == MailBox.SPAM) && state.labelId == null && state.query.isBlank() && !empty) {
                 item(key = "empty-folder") { Box(edge) { EmptyFolderButton(state.box) { emptyConfirm = true } } }
             }
             if (state.pinned.isNotEmpty()) {

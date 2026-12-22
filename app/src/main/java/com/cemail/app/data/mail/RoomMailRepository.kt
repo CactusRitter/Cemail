@@ -394,23 +394,8 @@ class RoomMailRepository(
         }.await()
     }
 
-    override suspend fun emptyFolder(folder: Folder): Boolean = withContext(Dispatchers.IO) {
-        val query = when (folder) {
-            Folder.TRASH -> "in:trash"
-            Folder.SPAM -> "in:spam"
-            else -> return@withContext false
-        }
-        try {
-            val ids = api.listMessageIds(query, 1000)
-            ids.chunked(1000).forEach { api.batchDelete(it) }
-            dao.deleteRemoteInFolder(accountId, folder.name)
-            AppLog.i("empty", "...${accountId.takeLast(4)} Gmail ${folder.name} emptied (${ids.size})")
-            true
-        } catch (e: Exception) {
-            AppLog.e("empty", "could not empty ${folder.name}", e)
-            false
-        }
-    }
+    override val canEmptyFolder: Boolean get() = false
+    override suspend fun emptyFolder(folder: Folder): Boolean = false
 
     override suspend fun emlFile(id: Long): File? = withContext(Dispatchers.IO) {
         val remote = dao.remoteIdOf(id, accountId) ?: return@withContext null
