@@ -1,3 +1,10 @@
+## 3.3.2
+- Security: instant notifications only go to phones that prove the account is theirs. Update Cemail on all your devices: earlier versions get no instant notifications until you do (they still check every few minutes).
+- Cemail does not open apps that come attached to a message, even if they look like a document.
+- If a sender uses somebody else’s address as their name, you see their real address.
+- Messages made to do harm can no longer slip files into your replies or close the app.
+- Updates are checked before they are installed, and a damaged backup can no longer stop Cemail from starting.
+
 ## 3.3.1
 - What you are writing is saved as you go: if Android closes Cemail, the message is back on the screen when you open it.
 - Opening a scheduled message no longer cuts it: it opens just as you wrote it, with its formatting and signature.

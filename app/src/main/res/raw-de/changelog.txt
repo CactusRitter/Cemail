@@ -1,3 +1,10 @@
+## 3.3.2
+- Sicherheit: Sofort-Benachrichtigungen gehen nur an Handys, die nachweisen, dass ihnen das Konto gehört. Aktualisiere Cemail auf allen deinen Geräten: Frühere Versionen bekommen bis dahin keine Sofort-Benachrichtigungen (sie prüfen weiterhin alle paar Minuten).
+- Cemail öffnet keine Apps, die an einer Nachricht hängen, auch wenn sie wie ein Dokument aussehen.
+- Nutzt ein Absender die Adresse eines anderen als Namen, siehst du seine echte Adresse.
+- Bösartige Nachrichten können keine Dateien mehr in deine Antworten schmuggeln oder die App schließen.
+- Updates werden vor der Installation geprüft, und eine beschädigte Sicherung kann Cemail nicht mehr am Starten hindern.
+
 ## 3.3.1
 - Was du schreibst, wird laufend gespeichert: Beendet Android Cemail, ist die Nachricht beim Öffnen wieder da.
 - Eine geplante Nachricht wird beim Öffnen nicht mehr gekürzt: Sie öffnet sich so, wie du sie geschrieben hast, mit Formatierung und Signatur.

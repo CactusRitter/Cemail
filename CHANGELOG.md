@@ -4,6 +4,8 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+
+## 3.3.2 — 2026-12-22
 - Avisos instantáneos: el servidor solo apunta un móvil a una dirección si Google o Microsoft confirman que la cuenta es suya. Antes bastaba con conocer la dirección y desmontar la app para saber cuándo llegaba un correo (nunca de quién ni qué decía). Las versiones anteriores dejan de recibir avisos al instante hasta que se actualizan.
 - Un correo preparado para ello ya no puede hacer que una respuesta lleve dentro archivos de la app en lugar de sus imágenes.
 - Adjuntos: Cemail no abre aplicaciones que llegan por correo, aunque vengan disfrazadas de documento. El nombre se enseña tal como es, sin caracteres invisibles que le den la vuelta.

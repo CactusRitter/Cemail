@@ -1,3 +1,10 @@
+## 3.3.2
+- Seguridad: los avisos al instante solo llegan a móviles que demuestran que la cuenta es suya. Actualiza Cemail en todos tus dispositivos: las versiones anteriores no reciben avisos al instante hasta que lo hagas (siguen comprobando el correo cada pocos minutos).
+- Cemail no abre aplicaciones que llegan adjuntas a un correo, aunque parezcan un documento.
+- Si un remitente usa de nombre la dirección de otro, ves su dirección de verdad.
+- Un correo malintencionado ya no puede colar archivos en tus respuestas ni cerrar la app.
+- Las actualizaciones se comprueban antes de instalarse, y una copia de seguridad dañada ya no impide que Cemail arranque.
+
 ## 3.3.1
 - Lo que escribes se va guardando: si Android cierra Cemail, el mensaje vuelve a la pantalla al abrirlo.
 - Abrir un mensaje programado ya no lo recorta: se abre tal como lo escribiste, con su formato y su firma.
