@@ -4,6 +4,16 @@ Siempre por debajo de 1.0: la 1.0 será cuando funcionen todas las funciones pri
 Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.apk`, sin reemplazar la anterior) y, desde la 2.0.0, también como *release* de GitHub (`vx.y.z`, con el APK), que es de donde la app avisa de versiones nuevas.
 
 ## Sin publicar
+- Avisos instantáneos: el servidor solo apunta un móvil a una dirección si Google o Microsoft confirman que la cuenta es suya. Antes bastaba con conocer la dirección y desmontar la app para saber cuándo llegaba un correo (nunca de quién ni qué decía). Las versiones anteriores dejan de recibir avisos al instante hasta que se actualizan.
+- Un correo preparado para ello ya no puede hacer que una respuesta lleve dentro archivos de la app en lugar de sus imágenes.
+- Adjuntos: Cemail no abre aplicaciones que llegan por correo, aunque vengan disfrazadas de documento. El nombre se enseña tal como es, sin caracteres invisibles que le den la vuelta.
+- Un remitente cuyo nombre es una dirección que no es la suya («servicio@banco.com») se enseña con la dirección de verdad.
+- Compartir con Cemail: no se aceptan archivos de la propia app ni contactos.
+- Un correo que haga fallar el visor ya no cierra la app: se avisa de que no se puede mostrar.
+- La contraseña IMAP que se está escribiendo no se guarda en el estado de la pantalla. Las firmas de una copia se limpian al restaurarlas.
+- Actualizaciones: antes de abrir el instalador se comprueba que el archivo es una versión más nueva de esta misma app, con su firma. Si no, se borra.
+- Copias de seguridad: un archivo dañado o manipulado ya no puede dejar la app sin arrancar.
+- Diagnóstico: el registro ya no guarda direcciones de correo ni trozos de contenido en los errores.
 
 ## 3.3.1 — 2026-12-22
 - Enviar: un mensaje se queda en «Programados» hasta que el servidor confirma que lo tiene; ya no aparece en Enviados sin haber salido. Si Android cierra la app a mitad o se corta la conexión, Cemail pregunta al servidor antes de volver a enviarlo, para no mandarlo dos veces. Si no se puede saber (con IMAP, casi siempre; con Outlook, si no aparece en Enviados), vuelve a Borradores y te avisa.
