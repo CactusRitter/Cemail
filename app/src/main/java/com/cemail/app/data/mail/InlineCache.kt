@@ -21,16 +21,32 @@ object InlineCache {
             dir.mkdirs()
             val lines = fetch().filter { it.bytes.size <= MAX_BYTES }.mapIndexed { n, image ->
                 File(dir, "$n").writeBytes(image.bytes)
-                "${image.cid}\t${image.mimeType}\t$n"
+                line(image.cid, image.mimeType, n)
             }
-            index.writeText(lines.joinToString("\n"))
+            index.writeText(lines.filterNotNull().joinToString("\n"))
         }
-        return index.readLines().filter { it.isNotBlank() }.mapNotNull { line ->
-            val parts = line.split("\t")
-            val file = parts.getOrNull(2)?.let { File(dir, it) }?.takeIf { it.exists() } ?: return@mapNotNull null
-            parts[0] to "data:${parts[1]};base64," + Base64.getEncoder().encodeToString(file.readBytes())
-        }.toMap()
+        return read(dir, index)
     }
+
+    /** One line of the index, or null for a name that would break it: the sender writes it, and it can carry anything. */
+    fun line(cid: String, mimeType: String, n: Int): String? =
+        if ((cid + mimeType).any { it.isISOControl() }) null else "$cid\t$mimeType\t$n"
+
+    /**
+     * The pictures an index lists. The file is always one of the numbered ones of [dir] and nothing else: a Content-ID with
+     * tabs in it could name any file of the app (its database), which would then go out inside the reply.
+     */
+    fun read(dir: File, index: File): Map<String, String> = index.readLines().mapNotNull { line ->
+        val n = line.substringAfterLast('\t', "")
+        val rest = line.substringBeforeLast('\t', "")
+        val cid = rest.substringBefore('\t', "")
+        val mimeType = rest.substringAfter('\t', "")
+        if (cid.isEmpty() || n.isEmpty() || n.length > 6 || !n.all { it in '0'..'9' } || !mimeType.matches(PICTURE)) return@mapNotNull null
+        val file = File(dir, n).takeIf { it.exists() } ?: return@mapNotNull null
+        cid to "data:$mimeType;base64," + Base64.getEncoder().encodeToString(file.readBytes())
+    }.toMap()
+
+    private val PICTURE = Regex("""image/[\w.+\-]+""", RegexOption.IGNORE_CASE)
 
     /** `<abc@host>` → `abc@host` */
     fun cleanCid(raw: String?): String? = raw?.trim()?.removePrefix("<")?.removeSuffix(">")?.takeIf { it.isNotEmpty() }

@@ -209,10 +209,10 @@ class SettingsRepository(context: Context) {
      * the file.
      */
     fun restoreBackup(values: JsonObject, signatures: JsonObject?) {
-        PrefsBackup.import(prefs, org.json.JSONObject(values.toString()), ::isDeviceKey, commit = true)
+        PrefsBackup.importChecked(prefs, org.json.JSONObject(values.toString()), ::isDeviceKey) { read() }
         signatures?.forEach { (name, html) ->
             val safe = name.filter { it.isLetterOrDigit() || it == '@' || it == '.' }
-            html.jsonPrimitive.contentOrNull?.let { signatureDir.mkdirs(); java.io.File(signatureDir, "$safe.html").writeText(it) }
+            html.jsonPrimitive.contentOrNull?.let { signatureDir.mkdirs(); java.io.File(signatureDir, "$safe.html").writeText(com.cemail.app.data.gmail.HtmlSanitizer.clean(it)) }
         }
         // Everything that follows the settings (theme, sync intervals, push) reacts to this new state by itself.
         _state.value = read()

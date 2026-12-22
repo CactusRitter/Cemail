@@ -483,4 +483,6 @@
     <string name="send_unsure_body">Se cortó la conexión al enviar «%1$s». Está en Borradores: mira en Enviados antes de volver a enviarlo.</string>
     <string name="sign_in_again_title">Vuelve a entrar en %1$s</string>
     <string name="sign_in_again_body">Su servidor ya no acepta la sesión guardada, así que no llega su correo. Añade la cuenta otra vez en Ajustes, Cuentas: no se pierde nada de este dispositivo.</string>
+    <string name="attachment_is_app">Este archivo es una aplicación y Cemail no abre aplicaciones que llegan por correo. Si te fías de quien la envía, guárdala con Compartir.</string>
+    <string name="mail_cannot_show">No se puede mostrar este mensaje.</string>
 </resources>

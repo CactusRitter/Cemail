@@ -483,4 +483,6 @@
     <string name="send_unsure_body">Beim Senden von „%1$s“ ist die Verbindung abgebrochen. Die Nachricht ist in den Entwürfen: Sieh unter „Gesendet“ nach, bevor du sie noch einmal sendest.</string>
     <string name="sign_in_again_title">Melde dich bei %1$s neu an</string>
     <string name="sign_in_again_body">Der Server akzeptiert die gespeicherte Anmeldung nicht mehr, deshalb kommen keine E-Mails dieses Kontos an. Füge das Konto unter Einstellungen, Konten erneut hinzu: Auf diesem Gerät geht nichts verloren.</string>
+    <string name="attachment_is_app">Diese Datei ist eine App, und Cemail öffnet keine Apps, die per E-Mail kommen. Wenn du dem Absender vertraust, speichere sie mit „Teilen“.</string>
+    <string name="mail_cannot_show">Diese Nachricht kann nicht angezeigt werden.</string>
 </resources>

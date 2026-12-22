@@ -72,7 +72,7 @@ fun ImapSetupScreen(
     onClose: () -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") } // never in the saved state, which Android keeps in the clear
     var name by rememberSaveable { mutableStateOf("") }
     var advanced by rememberSaveable { mutableStateOf(false) }
     var username by rememberSaveable { mutableStateOf("") }

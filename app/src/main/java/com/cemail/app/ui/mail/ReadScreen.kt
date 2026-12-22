@@ -622,6 +622,13 @@ fun HtmlBody(page: String, showImages: Boolean, modifier: Modifier, darken: Bool
     val currentOnShown by rememberUpdatedState(onShown)
     val currentOnPosition by rememberUpdatedState(onPosition)
     val darkPage = MaterialTheme.colorScheme.surface.toArgb()
+    // A message that brings down the page's own process is told of; without this Android would close Cemail with it, every time.
+    var broken by remember(page) { mutableStateOf(false) }
+    if (broken) {
+        Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.mail_cannot_show), style = MaterialTheme.typography.bodyLarge) }
+        return
+    }
+    val currentOnBroken by rememberUpdatedState { broken = true; currentOnShown() }
     // The WebView only darkens a page when its own theme is a dark one, so it gets one that says so (whatever the
     // system is set to), and is made again when this changes.
     key(darken) {
@@ -650,6 +657,12 @@ fun HtmlBody(page: String, showImages: Boolean, modifier: Modifier, darken: Bool
                     // The page is about to be on screen (drawn, with its embedded pictures): time to show it.
                     override fun onPageCommitVisible(view: WebView, url: String?) = currentOnShown()
                     override fun onPageFinished(view: WebView, url: String?) = currentOnShown() // in case the above never comes
+
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        com.ce.kit.log.AppLog.i("read", "the page's process ended (crash: ${detail.didCrash()})")
+                        currentOnBroken()
+                        return true
+                    }
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val uri: Uri = request.url

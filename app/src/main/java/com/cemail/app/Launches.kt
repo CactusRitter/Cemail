@@ -85,7 +85,7 @@ object Launches {
             } else {
                 androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let(::add)
             }
-        }.filter { it.scheme == "content" && it.authority?.startsWith(BuildConfig.APPLICATION_ID) != true }
+        }.filter { it.scheme == "content" && isSomebodyElses(it) }
         return LaunchRequest.Write(
             to = join(mailto?.to, intent.getStringArrayExtra(Intent.EXTRA_EMAIL)?.joinToString(", ")),
             cc = join(mailto?.cc, intent.getStringArrayExtra(Intent.EXTRA_CC)?.joinToString(", ")),
@@ -94,6 +94,12 @@ object Launches {
             body = mailto?.body?.takeIf { it.isNotBlank() } ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty(),
             files = files,
         )
+    }
+
+    /** Not one of Cemail's own files (also written "0@authority"), nor the contacts, which Cemail may read and the app that shares may not. */
+    private fun isSomebodyElses(uri: Uri): Boolean {
+        val authority = uri.authority.orEmpty().substringAfterLast('@').lowercase()
+        return authority.isNotEmpty() && !authority.startsWith(BuildConfig.APPLICATION_ID.lowercase()) && authority !in setOf("com.android.contacts", "contacts")
     }
 
     /** The intent that makes the app carry out [request] (each one is distinct, so widgets can tell them apart). */

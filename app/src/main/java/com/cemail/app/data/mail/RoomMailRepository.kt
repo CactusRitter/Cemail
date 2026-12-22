@@ -523,10 +523,7 @@ class RoomMailRepository(
         val dir = File(inlineDir, remote)
         try {
             saveInlineImages(remote, null) // normally already done by the sync: then this returns at once
-            File(dir, INLINE_INDEX).readLines().filter { it.isNotBlank() }.associate { line ->
-                val (cid, mime, file) = line.split("\t")
-                cid to "data:$mime;base64," + Base64.getEncoder().encodeToString(File(dir, file).readBytes())
-            }
+            InlineCache.read(dir, File(dir, INLINE_INDEX))
         } catch (_: Exception) {
             emptyMap() // offline or the message is gone: the pictures simply are not shown
         }
@@ -550,7 +547,7 @@ class RoomMailRepository(
                         null
                     } else {
                         File(dir, "$n").writeBytes(bytes)
-                        "${part.cid}\t${part.mimeType}\t$n"
+                        InlineCache.line(part.cid, part.mimeType, n)
                     }
                 }
             }.awaitAll().filterNotNull()
@@ -853,11 +850,20 @@ class RoomMailRepository(
 }
 
 /** No single row may come close to Android's 2 MB cursor window: very long texts are cut. */
+private val ADDRESS = Regex("""[\w.+\-]+@[\w\-]+(\.[\w\-]+)+""")
+
+/** Who sent it, by name; but a name that shows an address other than the real one ("service@bank.com" from a stranger) is not believed. */
+internal fun honestSender(name: String, email: String): String =
+    if (email.isNotBlank() && ADDRESS.findAll(name).any { !it.value.equals(email, ignoreCase = true) }) email else name
+
 internal fun MessageEntity.capped() = copy(body = body.take(400_000), bodyHtml = bodyHtml?.take(1_200_000))
 
 internal fun MessageEntity.toMail() = Mail(
     // The text of messages saved before entities were decoded on arrival (see decodeEntities) reads right too.
-    id = localId, senderName = senderName, senderEmail = senderEmail, subject = subject, body = com.cemail.app.data.imap.readablePlain(body),
+    id = localId,
+    // In Drafts and in the Outbox it is the people the message is for.
+    senderName = if (folder == Folder.DRAFTS.name || folder == Folder.OUTBOX.name) senderName else honestSender(senderName, senderEmail),
+    senderEmail = senderEmail, subject = subject, body = com.cemail.app.data.imap.readablePlain(body),
     timeMillis = timeMillis, folder = Folder.valueOf(folder), read = read, starred = starred, pinned = pinned,
     snoozedUntil = snoozedUntil, hasAttachment = hasAttachment,
     labelIds = labelIds.split(" ").filter { it.isNotEmpty() }.toSet(), bodyHtml = bodyHtml, accountId = accountId,

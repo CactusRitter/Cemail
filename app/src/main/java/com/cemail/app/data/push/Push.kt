@@ -48,7 +48,7 @@ object Push {
     private val client = com.ce.kit.net.CeHttp.client
     private val json = "application/json; charset=utf-8".toMediaType()
     private val lock = Mutex()
-    private const val RELAY = "relay"
+    private const val RELAY = "relay.proven" // another name than up to 3.3.1: every phone tells the relay again, with proofs
 
     /** Starts Firebase from BuildConfig (no google-services file, so no keys in git). */
     fun initFirebase(context: Context) {
@@ -102,7 +102,15 @@ object Push {
             var ok = true
             val registration = (listOf(token) + emails.sorted()).hashCode().toString()
             if (due(RELAY, registration)) {
-                ok = register(token, emails, previous.toList())
+                // The relay only adds this phone to an address with the proof that the account is ours; an account that needs
+                // signing in again has none, and is told of after that (see forget).
+                val proofs = try {
+                    if (enabled) accounts.mapNotNull { a -> app.idTokenOf(a.id, a.provider)?.let { a.email.lowercase() to it } } else emptyList()
+                } catch (e: java.io.IOException) {
+                    AppLog.e("push", "no proof of the accounts for the relay", e)
+                    return@withContext false
+                }
+                ok = register(token, proofs.map { it.first }, previous.toList(), proofs.map { it.second })
                 if (ok) {
                     prefs.edit().putStringSet("emails", emails.toSet()).apply()
                     told(RELAY, registration)
@@ -125,15 +133,17 @@ object Push {
 
     /** Signed in again, or removed: what its server was told may be gone, so it is told again the next time. */
     fun forget(context: Context, accountId: String) =
-        context.getSharedPreferences("push", Context.MODE_PRIVATE).edit().remove("told.$accountId").remove("at.$accountId").apply()
+        context.getSharedPreferences("push", Context.MODE_PRIVATE).edit()
+            .remove("told.$accountId").remove("at.$accountId").remove("told.$RELAY").apply()
 
     /** The address Microsoft Graph calls with change notifications (the relay's /graph). */
     fun graphUrl(): String = BuildConfig.PUSH_URL.trimEnd('/') + "/graph"
 
-    /** Tells the relay which address a Graph subscription belongs to, and the secret Microsoft will send with it. */
-    fun registerSubscription(subscriptionId: String, email: String, clientState: String) {
+    /** Tells the relay which address a Graph subscription belongs to ([proof]: the account's ID token), and the secret Microsoft will send with it. */
+    fun registerSubscription(subscriptionId: String, email: String, clientState: String, proof: String) {
         val body = JSONObject()
             .put("subscriptionId", subscriptionId).put("email", email).put("clientState", clientState)
+            .put("proofs", JSONArray(listOf(proof)))
             .toString().toRequestBody(json)
         val request = Request.Builder()
             .url(BuildConfig.PUSH_URL.trimEnd('/') + "/register-ms")
@@ -144,11 +154,12 @@ object Push {
         }
     }
 
-    private fun register(token: String, emails: List<String>, previous: List<String>): Boolean = try {
+    private fun register(token: String, emails: List<String>, previous: List<String>, proofs: List<String>): Boolean = try {
         val body = JSONObject()
             .put("token", token)
             .put("emails", JSONArray(emails))
             .put("previous", JSONArray(previous))
+            .put("proofs", JSONArray(proofs))
             .toString().toRequestBody(json)
         val request = Request.Builder()
             .url(BuildConfig.PUSH_URL.trimEnd('/') + "/register")

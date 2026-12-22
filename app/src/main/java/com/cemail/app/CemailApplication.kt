@@ -46,6 +46,11 @@ class CemailApplication : Application() {
     val googleAuth: GoogleAuth by lazy { GoogleAuth(this, AuthConfig.googleClientId(), AuthConfig.GOOGLE_SCOPES) }
     val microsoftAuth: MicrosoftAuth by lazy { MicrosoftAuth(this, AuthConfig.microsoftClientId(), AuthConfig.MICROSOFT_SCOPES, AuthConfig.MICROSOFT_REDIRECT) }
     val tokenStore: TokenStore by lazy { TokenStore(this, AuthConfig.TOKEN_ALIAS, AuthConfig.TOKEN_PREFS) }
+    /** Proves to the push relay whose account this is; null if the user must sign in again. */
+    suspend fun idTokenOf(accountId: String, provider: String): String? = com.ce.kit.auth.TokenProvider(tokenStore).idToken(accountId) {
+        if (provider == "MICROSOFT") microsoftAuth.freshAccessToken(it) else googleAuth.freshAccessToken(it)
+    }
+
     /** The picture of each account (kit); the access token comes from the same store and refresh as the mail APIs. */
     val photos: com.ce.kit.auth.AccountPhotos by lazy {
         com.ce.kit.auth.AccountPhotos(this, com.ce.kit.net.CeHttp.client) { key, provider ->
@@ -92,6 +97,7 @@ class CemailApplication : Application() {
                     selfEmail = { accountRepository.accounts.first().firstOrNull { it.id == accountId }?.email },
                     onNewMail = ::notifyNewMail,
                     onSendProblem = ::tellSendProblem, onSignIn = ::noteSignIn,
+                    idToken = { idTokenOf(accountId, "MICROSOFT") },
                     pushPrefs = getSharedPreferences("push-ms-${accountId.filter { it.isLetterOrDigit() }}", MODE_PRIVATE),
                     windowSize = { settings.state.value.syncWindow },
                 )

@@ -77,6 +77,8 @@ class MicrosoftMailRepository(
     private val pushPrefs: android.content.SharedPreferences? = null,
     /** How many messages the automatic sync keeps in the Inbox (Settings → Synced messages); 0 = the usual amount. */
     private val windowSize: () -> Int = { 0 },
+    /** Proves to the push relay whose account this is (see `TokenProvider.idToken`). */
+    private val idToken: suspend () -> String? = { null },
     /** Tells the user about a message that could not be sent. */
     private val onSendProblem: (accountId: String, mail: Mail, problem: SendProblem) -> Unit = { _, _, _ -> },
     /** Called after each sync: whether the server rejected the saved sign-in. */
@@ -301,7 +303,7 @@ class MicrosoftMailRepository(
             prefs.edit().putString("subId", current).putString("subState", state).apply()
         }
         val email = selfEmail() ?: return
-        com.cemail.app.data.push.Push.registerSubscription(current, email.lowercase(), state)
+        com.cemail.app.data.push.Push.registerSubscription(current, email.lowercase(), state, idToken() ?: throw java.io.IOException("the account needs signing in again"))
     }
 
     override suspend fun refresh(quick: Boolean): Boolean {

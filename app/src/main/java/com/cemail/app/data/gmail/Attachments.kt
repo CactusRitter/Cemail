@@ -10,8 +10,8 @@ data class AttachmentInfo(
     val position: Int = 0,
 )
 
-/** Each attachment with its place in the list. */
-internal fun List<AttachmentInfo>.numbered(): List<AttachmentInfo> = mapIndexed { n, a -> a.copy(position = n) }
+/** Each attachment with its place in the list, and a name that shows as it is (see [AttachmentFinder.honestName]). */
+internal fun List<AttachmentInfo>.numbered(): List<AttachmentInfo> = mapIndexed { n, a -> a.copy(position = n, filename = AttachmentFinder.honestName(a.filename)) }
 
 /** A file the user is attaching to a message being written. */
 class OutAttachment(val name: String, val mimeType: String, val bytes: ByteArray) {
@@ -43,7 +43,20 @@ object AttachmentFinder {
         return found.numbered()
     }
 
+    /** Without the invisible characters that turn part of a name around ("cod.apk" can be made to look like "kpa.doc"). */
+    fun honestName(name: String): String = name.filterNot { it.isISOControl() || it in '\u200b'..'\u200f' || it in '\u202a'..'\u202e' || it in '\u2060'..'\u2069' }
+
+    private val APP_FILES = setOf("apk", "apks", "apkm", "xapk", "aab")
+
+    /**
+     * Whether a file that came in a message is an app, whatever its name and type say. Android lets Cemail install its own
+     * updates, so opening one from here would skip the warning about apps from unknown places.
+     */
+    fun isApp(name: String, mimeType: String, file: java.io.File?): Boolean =
+        name.substringAfterLast('.', "").trim().lowercase() in APP_FILES || mimeType.contains("android.package", ignoreCase = true) ||
+            file != null && runCatching { java.util.zip.ZipFile(file).use { it.getEntry("AndroidManifest.xml") != null } }.getOrDefault(false)
+
     /** A name that is safe to use as a file name on the phone. */
     fun safeFileName(name: String): String =
-        name.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").trim().trim('.').take(120).ifEmpty { "attachment" }
+        honestName(name).replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").trim().trim('.').take(120).ifEmpty { "attachment" }
 }

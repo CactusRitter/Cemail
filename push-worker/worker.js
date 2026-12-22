@@ -12,9 +12,14 @@
 //   Secret                PUBSUB_SECRET random text that is part of the address Pub/Sub calls
 //   Secret                FCM_SA        the Firebase service account JSON (whole file)
 //   Secret                CAL_APP_KEY   shared with Celander (calendar registration, header X-Celander-Key)
+//   Secret                CLIENT_IDS    the OAuth client ids of both apps (Google and Microsoft), separated by commas
+//
+// The app keys travel inside the APKs, which anyone can download: they only keep strangers' noise out. What lets a phone
+// follow an address is the ID token that Google or Microsoft signed for that account ("proofs" in the registrations):
+// without it, anybody who knew an address could learn when mail arrives there. ID tokens are checked and not kept.
 //
 // Celander calendar push uses its own KV prefixes ("cal:") and routes; Cemail's are untouched:
-//   POST /cal/register    {token, accounts:[{email, provider, channels:[{id,token}] | subscription:{id,clientState}}], previous?:[email]}
+//   POST /cal/register    {token, proofs:[idToken], accounts:[{email, provider, channels:[{id,token}] | subscription:{id,clientState}}], previous?:[email]}
 //   POST /cal/unregister  {token, emails:[email]}
 //   POST /gcal            Google Calendar webhook (X-Goog-Channel-ID / -Token / Resource-State) -> FCM type=gcal
 //   POST /graph           shared with mail; a subscription found under cal:ms:<id> -> FCM type=mscal
@@ -25,11 +30,17 @@ const SUBSCRIPTION_TTL_SECONDS = 4 * 24 * 3600; // Graph subscriptions last unde
 const CHANNEL_TTL_SECONDS = 8 * 24 * 3600; // Google Calendar channels last about a week; the app renews them
 const MAX_CAL_ACCOUNTS = 20;
 const MAX_CAL_CHANNELS = 50;
+const MAX_BODY_BYTES = 128 * 1024;
+const MAX_GRAPH_NOTES = 50; // each one costs a read of the free daily allowance
+const GOOGLE_KEYS = "https://www.googleapis.com/oauth2/v3/certs";
+const MICROSOFT_KEYS = "https://login.microsoftonline.com/common/discovery/v2.0/keys";
+const MICROSOFT_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
+      if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return new Response("too big", { status: 413 });
       if (request.method === "POST" && url.pathname === "/register") return await register(request, env, true);
       if (request.method === "POST" && url.pathname === "/unregister") return await register(request, env, false);
       if (request.method === "POST" && url.pathname === "/register-ms") return await registerSubscription(request, env);
@@ -47,8 +58,9 @@ export default {
   },
 };
 
-const key = (address) => `em:${address.toLowerCase()}`;
-const calKey = (address) => `cal:em:${address.toLowerCase()}`;
+// "2": lists made with a proof of the account; what earlier versions left under "em:" is not used any more.
+const key = (address) => `em2:${address.toLowerCase()}`;
+const calKey = (address) => `cal:em2:${address.toLowerCase()}`;
 
 async function readTokens(env, address, keyOf = key) {
   const raw = await env.KV.get(keyOf(address));
@@ -69,12 +81,16 @@ async function register(request, env, on) {
   if (token.length < 20 || emails.length > 20) return new Response("bad request", { status: 400 });
   // A token follows exactly the addresses of this call: drop it from the ones that are no longer listed.
   const known = Array.isArray(body.previous) ? body.previous.map(String) : [];
-  for (const address of new Set([...emails, ...known])) {
+  const wanted = on ? emails.map((e) => e.toLowerCase()) : [];
+  const proven = await provenAddresses(body.proofs, env);
+  const refused = wanted.filter((e) => !proven.has(e));
+  for (const address of new Set([...emails, ...known].map((e) => e.toLowerCase()))) {
+    if (refused.includes(address)) continue; // as it was: a version that sends no proof keeps what it had
     const list = (await readTokens(env, address)).filter((t) => t !== token);
-    if (on && emails.some((e) => e.toLowerCase() === address.toLowerCase())) list.push(token);
+    if (wanted.includes(address)) list.push(token);
     await writeTokens(env, address, list);
   }
-  return new Response("ok");
+  return refused.length ? new Response("not proven", { status: 403 }) : new Response("ok");
 }
 
 /** A Microsoft account's Graph subscription: which address it belongs to, and the secret Microsoft sends back with it. */
@@ -85,6 +101,7 @@ async function registerSubscription(request, env) {
   const email = String(body.email || "");
   const state = String(body.clientState || "");
   if (id.length < 8 || id.length > 200 || !email || state.length < 8) return new Response("bad request", { status: 400 });
+  if (!(await provenAddresses(body.proofs, env)).has(email.toLowerCase())) return new Response("not proven", { status: 403 });
   await env.KV.put(`ms:${id}`, JSON.stringify({ email: email.toLowerCase(), state }), { expirationTtl: SUBSCRIPTION_TTL_SECONDS });
   return new Response("ok");
 }
@@ -104,14 +121,17 @@ async function calRegister(request, env, on) {
     return new Response("bad request", { status: 400 });
   }
   const previous = Array.isArray(body.previous) ? body.previous.map(String) : [];
+  const proven = await provenAddresses(body.proofs, env);
   // A token follows exactly the accounts of this call: drop it from the ones that are no longer listed.
-  for (const address of new Set([...emails, ...previous, ...listed])) {
+  for (const address of new Set([...emails, ...previous, ...listed].map((e) => e.toLowerCase()))) {
+    if (emails.includes(address) && !proven.has(address)) continue; // as it was (see register)
     const list = (await readTokens(env, address, calKey)).filter((t) => t !== token);
-    if (emails.includes(address.toLowerCase())) list.push(token);
+    if (emails.includes(address)) list.push(token);
     await writeTokens(env, address, list, calKey);
   }
   for (const a of accounts) {
     const email = String(a.email).toLowerCase();
+    if (!proven.has(email)) continue;
     if (a.provider === "google") {
       const channels = Array.isArray(a.channels) ? a.channels : [];
       if (channels.length > MAX_CAL_CHANNELS) return new Response("bad request", { status: 400 });
@@ -128,7 +148,64 @@ async function calRegister(request, env, on) {
       await env.KV.put(`cal:ms:${id}`, JSON.stringify({ email, state }), { expirationTtl: SUBSCRIPTION_TTL_SECONDS });
     }
   }
-  return new Response("ok");
+  return emails.every((e) => proven.has(e)) ? new Response("ok") : new Response("not proven", { status: 403 });
+}
+
+// --- Whose account it is: ID tokens (OpenID Connect) signed by Google or Microsoft for one of our apps ---
+
+/** The addresses these ID tokens prove, in lower case. A token that is not valid proves nothing. */
+async function provenAddresses(proofs, env) {
+  const proven = new Set();
+  for (const proof of Array.isArray(proofs) ? proofs.slice(0, MAX_CAL_ACCOUNTS) : []) {
+    try {
+      for (const address of await addressesOf(String(proof), env)) proven.add(address.toLowerCase());
+    } catch (e) {
+      console.log("proof", String(e && e.message || e));
+    }
+  }
+  return proven;
+}
+
+async function addressesOf(idToken, env) {
+  const parts = idToken.split(".");
+  if (parts.length !== 3 || idToken.length > 8192) return [];
+  const [head, claims] = parts.slice(0, 2).map((p) => JSON.parse(new TextDecoder().decode(fromB64url(p))));
+  const now = Date.now() / 1000;
+  const ours = String(env.CLIENT_IDS || "").split(",").map((id) => id.trim()).filter(Boolean);
+  if (head.alg !== "RS256" || !head.kid || !ours.includes(claims.aud) || !(claims.exp > now - 60)) return [];
+  const google = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
+  const microsoft = !google && /^[0-9a-f-]{36}$/.test(claims.tid || "") && claims.iss === `https://login.microsoftonline.com/${claims.tid}/v2.0`;
+  if (!google && !microsoft) return [];
+  const jwk = await signingKeyOf(google ? GOOGLE_KEYS : MICROSOFT_KEYS, head.kid);
+  // Microsoft says for which directories each key is good.
+  if (!jwk || (microsoft && jwk.issuer && jwk.issuer.replace("{tenantid}", claims.tid) !== claims.iss)) return [];
+  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+  if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromB64url(parts[2]), signed))) return [];
+  if (google) return claims.email && String(claims.email_verified) === "true" ? [String(claims.email)] : [];
+  // In a company's directory its administrator can write any address in "email"; the user name belongs to the directory.
+  const names = claims.tid === MICROSOFT_PERSONAL_TENANT ? [claims.email, claims.preferred_username] : [claims.preferred_username];
+  return names.filter(Boolean).map(String);
+}
+
+const keySets = new Map(); // address of the key set -> { keys, until }
+
+async function signingKeyOf(url, kid) {
+  const kept = keySets.get(url);
+  const find = (set) => set && set.keys.find((k) => k.kid === kid && k.kty === "RSA");
+  if (kept && kept.until > Date.now() && find(kept)) return find(kept);
+  // Not there: they change their keys now and then. Asked at most once a minute, whatever strangers send.
+  if (kept && kept.asked > Date.now() - 60_000) return find(kept);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`keys ${res.status}`);
+  const fresh = { keys: (await res.json()).keys || [], until: Date.now() + 6 * 3600_000, asked: Date.now() };
+  keySets.set(url, fresh);
+  return find(fresh);
+}
+
+function fromB64url(text) {
+  const raw = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
 /**
@@ -169,9 +246,9 @@ async function fromPubSub(request, env) {
  */
 async function fromGraph(request, env, ctx, url) {
   const token = url.searchParams.get("validationToken");
-  if (token) return new Response(token, { status: 200, headers: { "Content-Type": "text/plain" } });
+  if (token) return new Response(token, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
   const body = await request.json();
-  const notes = Array.isArray(body.value) ? body.value : [];
+  const notes = Array.isArray(body.value) ? body.value.slice(0, MAX_GRAPH_NOTES) : [];
   ctx.waitUntil((async () => {
     const done = new Set();
     for (const n of notes) {

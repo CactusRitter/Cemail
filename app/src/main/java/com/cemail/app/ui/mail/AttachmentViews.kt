@@ -103,8 +103,16 @@ fun AttachmentRow(messageId: Long, attachments: List<AttachmentInfo>, vm: MailVi
 
 private fun uriFor(context: Context, file: File) = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
+/** The type that goes with the file's name, as every app understands it; what the sender said only if the name tells nothing. */
+private fun typeOf(file: File, declared: String): String =
+    android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: declared
+
 private fun openFile(context: Context, snack: com.ce.kit.ui.SnackController, file: File, mime: String) {
-    val open = Intent(Intent.ACTION_VIEW).setDataAndType(uriFor(context, file), mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    if (com.cemail.app.data.gmail.AttachmentFinder.isApp(file.name, mime, file)) {
+        snack.show(context, R.string.attachment_is_app)
+        return
+    }
+    val open = Intent(Intent.ACTION_VIEW).setDataAndType(uriFor(context, file), typeOf(file, mime)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
         context.startActivity(open)
     } catch (_: ActivityNotFoundException) {
@@ -113,7 +121,7 @@ private fun openFile(context: Context, snack: com.ce.kit.ui.SnackController, fil
 }
 
 fun shareFile(context: Context, file: File, mime: String) {
-    val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
+    val send = Intent(Intent.ACTION_SEND).setType(typeOf(file, mime)).putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
 }
