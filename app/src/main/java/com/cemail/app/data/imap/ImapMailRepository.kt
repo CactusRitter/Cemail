@@ -5,6 +5,7 @@ import com.cemail.app.data.db.LabelDao
 import com.cemail.app.data.db.MessageDao
 import com.cemail.app.data.db.KeptMessage
 import com.cemail.app.data.db.MessageEntity
+import com.cemail.app.data.db.PendingChange
 import com.cemail.app.data.gmail.AttachmentFinder
 import com.cemail.app.data.gmail.AttachmentInfo
 import com.cemail.app.data.gmail.MimeBuilder
@@ -78,6 +79,8 @@ class ImapMailRepository(
     private val onSendProblem: (accountId: String, mail: Mail, problem: SendProblem) -> Unit = { _, _, _ -> },
     /** Called after each sync: whether the server rejected the password. */
     private val onSignIn: (accountId: String, rejected: Boolean) -> Unit = { _, _ -> },
+    /** How long the copy in Sent waits before it is tried again. */
+    private val copyPause: Long = 2_000,
 ) : MailRepository {
     /** null until they are read from the database (the app has just started). */
     private val rows: StateFlow<List<Mail>?> = dao.observe(accountId)
@@ -142,12 +145,34 @@ class ImapMailRepository(
         scope.launch(Dispatchers.IO) { dao.insert(mail.toEntity(accountId, remoteId = null).copy(localId = 0)) }
     }
 
-    /** The drafts of these accounts live on the phone only, files included. */
+    /** The drafts written here live on the phone only, files included. One that another mail app left on the server becomes one of them. */
     override suspend fun saveDraft(mail: Mail, replacing: Long?) = withContext(Dispatchers.IO) {
+        val before = replacing?.let { dao.remoteIdOf(it, accountId) }
         val localId = dao.replaceDraft(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name), replacing)
         Outbox.save(localId, mail.outgoing, emptyList())
         replacing?.let(Outbox::delete)
+        before?.let { binOnServer(it) }
         Unit
+    }
+
+    override fun discardDraft(id: Long) {
+        scope.launch(Dispatchers.IO) {
+            if (!dao.owns(id, accountId)) return@launch
+            val remote = dao.remoteIdOf(id, accountId)
+            remote?.let { binOnServer(it, now = false) } // noted first: without it, the next sync would bring the draft back
+            dao.delete(id)
+            Outbox.delete(id)
+            if (remote != null) changes.flush()
+        }
+    }
+
+    /**
+     * The copy on the server of a draft that is no longer wanted there (saved again here, sent, or thrown away) goes to its
+     * Trash; without a connection, with the next sync.
+     */
+    private suspend fun binOnServer(remote: String, now: Boolean = true) {
+        dao.enqueue(PendingChange(accountId, remote, read = true, folder = Folder.TRASH.name, changedAt = System.currentTimeMillis()))
+        if (now) scope.launch(Dispatchers.IO) { changes.flush() }
     }
 
     /** The IMAP way of sending: SMTP, then a copy in Sent (SMTP servers do not keep one). */
@@ -159,14 +184,7 @@ class ImapMailRepository(
                     mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
                     mail.inReplyTo, mail.references, mail.outgoingImages, messageId = messageId,
                 )
-                val sent = client.send(raw, senderName())
-                marks.get("role.SENT")?.let { path ->
-                    try {
-                        client.withStore { store -> client.appendTo(store, path, sent, seen = true) }
-                    } catch (e: Exception) {
-                        AppLog.e("send", "sent, but the copy in Sent could not be saved", e)
-                    }
-                }
+                keepCopy(client.send(raw, senderName()))
             }
         },
         // The copy in Sent is put there after sending: if it is there it went out; if not, nobody can tell.
@@ -177,6 +195,27 @@ class ImapMailRepository(
         },
         onProblem = { mail, problem -> onSendProblem(accountId, mail, problem) },
     )
+
+    /**
+     * The copy in Sent of a message that has just gone out: the only one there will be, so it is tried again if it fails, and
+     * the folder is made if the server has none.
+     */
+    private suspend fun keepCopy(sent: ByteArray) {
+        for (attempt in 1..COPY_TRIES) {
+            try {
+                client.withStore { store ->
+                    // What was noted of the folder may be old (renamed, or never there): after a failure it is looked for again.
+                    val path = marks.get("role.SENT")?.takeIf { attempt == 1 } ?: mainFolders(client.folders(store))[Role.SENT] ?: client.createSent(store)
+                    marks.put("role.SENT", path)
+                    client.appendTo(store, path, sent, seen = true)
+                }
+                return
+            } catch (e: Exception) {
+                AppLog.e("send", "sent, but the copy in Sent could not be saved (attempt $attempt)", e)
+                if (attempt < COPY_TRIES) kotlinx.coroutines.delay(copyPause * attempt)
+            }
+        }
+    }
 
     /** IMAP messages have no conversation id here, so there is nothing to mute. */
     override suspend fun isMuted(id: Long): Boolean = false
@@ -315,7 +354,7 @@ class ImapMailRepository(
             senderEmail = parsed.fromEmail, subject = parsed.subject,
             body = parsed.body, timeMillis = parsed.timeMillis, read = m.seen, starred = m.flagged,
             pinned = false, snoozedUntil = null, hasAttachment = parsed.hasAttachment,
-            labelIds = "", bodyHtml = parsed.html, threadId = null,
+            labelIds = "", bodyHtml = parsed.html, threadId = null, replyRefs = if (draft) client.replyRefs(m.message) else "",
         ).capped()
     }
 
@@ -324,7 +363,7 @@ class ImapMailRepository(
     private fun sync(quick: Boolean) {
         client.withStore { store ->
             val folders = client.folders(store)
-            val byRole = folders.groupBy { it.role }.mapValues { it.value.first().path }
+            val byRole = mainFolders(folders)
             for (role in listOf(Role.INBOX, Role.SENT, Role.DRAFTS, Role.TRASH, Role.ARCHIVE, Role.JUNK)) {
                 byRole[role]?.let { marks.put("role.$role", it) }
             }
@@ -333,6 +372,9 @@ class ImapMailRepository(
             val cached = db { dao.remoteOnes(accountId) }.associateBy { it.remoteId!! }.toMutableMap()
             // Changes the server does not have yet: what it says of those messages is older.
             val waiting = db { dao.pendingOfAccount(accountId) }.map { it.remoteId }.toHashSet()
+            val kept = db { dao.keptIds(accountId) }.toHashSet()
+            // The first sync of an account brings in its whole window: that is not "new mail". But a mailbox that was empty has had it.
+            val first = cached.isEmpty() && marks.get("wasEmpty") != "1"
             val seen = HashSet<String>()
             val done = HashSet<String>()
             val arrived = ArrayList<MessageEntity>()
@@ -340,12 +382,15 @@ class ImapMailRepository(
                 try {
                     client.inFolder(store, f.path) { folder ->
                         val validity = folder.uidValidity.toString()
-                        if (marks.get("uidv.${f.path}") != validity) {
+                        val before = marks.get("uidv.${f.path}")
+                        if (before != validity) {
                             // The server renumbered this folder: what is cached from it no longer matches.
                             cached.entries.filter { folderOf(it.key) == f.path }.forEach { (key, row) ->
                                 db { dao.delete(row.localId) }
                                 cached.remove(key)
                             }
+                            // The files downloaded from it are kept by number too.
+                            if (before != null) attachmentsDir.deleteRecursively()
                             marks.put("uidv.${f.path}", validity)
                         }
                         val size = windowSize()
@@ -355,6 +400,7 @@ class ImapMailRepository(
                             seen += remote
                             val old = cached[remote]
                             if (old == null) {
+                                if (remote in waiting) continue // a draft thrown away here that the server still has
                                 if (db { dao.localIdOf(accountId, remote) } != null) continue // moved here by the user while this was looking
                                 val entity = entityOf(remote, folderOf(f.role), m)
                                 val localId = db { dao.insert(entity) } // the notification points at this row
@@ -365,9 +411,22 @@ class ImapMailRepository(
                                 db { dao.updateState(old.localId, old.folder, m.seen, m.flagged, old.labelIds) }
                             }
                         }
-                        // The pinned and snoozed ones older than the window: they stay unless the server no longer has them.
-                        for (row in cached.values.filter { it.marked && folderOf(it.remoteId!!) == f.path && it.remoteId !in seen }) {
-                            if (client.byUid(folder, parseRemote(row.remoteId!!).second) == null && row.remoteId !in waiting) db { dao.delete(row.localId) }
+                        // The ones older than the window that stay (pinned, snoozed, brought by hand): the server says how they are
+                        // now, and the ones it no longer has go.
+                        val outside = cached.values.filter { row ->
+                            val remote = row.remoteId!!
+                            (row.marked || remote in kept) && folderOf(remote) == f.path && remote !in seen && remote !in waiting
+                        }
+                        val now = client.flags(folder, outside.map { parseRemote(it.remoteId!!).second })
+                        for (row in outside) {
+                            val flags = now[parseRemote(row.remoteId!!).second]
+                            if (flags == null) {
+                                db { dao.deleteRemotes(accountId, listOf(row.remoteId)) }
+                            } else {
+                                val read = flags.contains(javax.mail.Flags.Flag.SEEN)
+                                val starred = flags.contains(javax.mail.Flags.Flag.FLAGGED)
+                                if (row.read != read || row.starred != starred) db { dao.updateState(row.localId, row.folder, read, starred, row.labelIds) }
+                            }
                         }
                     }
                     done += f.path
@@ -376,15 +435,14 @@ class ImapMailRepository(
                     AppLog.e("sync", "...${accountId.takeLast(4)} IMAP folder could not be read", e)
                 }
             }
-            val kept = db { dao.keptIds(accountId) }.toHashSet()
             val gone = unlisted(cached.values.filter { folderOf(it.remoteId!!) in done }, seen) { it.remoteId in kept || it.remoteId in waiting }
                 .gone.mapNotNull { it.remoteId }
             gone.chunked(500).forEach { chunk -> db { dao.deleteRemotes(accountId, chunk) } }
             AppLog.i("sync", "...${accountId.takeLast(4)} IMAP ${if (quick) "quick" else "full"} ok: ${done.size} folder(s), ${seen.size} listed, ${arrived.size} new unread, ${gone.size} removed")
-            // The first sync of an account brings in its whole window: that is not "new mail".
-            if (cached.isNotEmpty() && arrived.isNotEmpty()) {
+            if (!first && arrived.isNotEmpty()) {
                 onNewMail(accountId, arrived.sortedByDescending { it.timeMillis }.map { it.toMail() })
             }
+            if (!quick) marks.put("wasEmpty", if (seen.isEmpty() && done.size == wanted.size) "1" else "0")
         }
     }
 
@@ -567,5 +625,6 @@ class ImapMailRepository(
         const val OTHER_LIMIT = 30
         const val RECENT_MILLIS = 3L * 24 * 60 * 60 * 1000
         const val CHUNK = 250_000
+        const val COPY_TRIES = 3
     }
 }

@@ -23,6 +23,8 @@ class AttachmentsTest {
                 mimeType = "multipart/mixed",
                 parts = listOf(
                     MessagePart(mimeType = "text/plain", body = PartBody(size = 5, data = "aGVsbG8")),
+                    // <img src="cid:logo">: the text shows it
+                    MessagePart(mimeType = "text/html", body = PartBody(size = 20, data = java.util.Base64.getUrlEncoder().encodeToString("<img src=\"cid:logo\">".toByteArray()))),
                     part("factura.pdf", "application/pdf", "att1"),
                     part("logo.png", "image/png", "att2", Header("Content-ID", "<logo>")),
                     part("foto.jpg", "image/jpeg", "att3"),

@@ -1,6 +1,7 @@
 package com.cemail.app.data.gmail
 
 import com.cemail.app.data.imap.isHtml
+import com.cemail.app.data.mail.Texts
 import com.cemail.app.data.imap.readablePlain
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
@@ -51,25 +52,13 @@ object GmailParser {
         val headers = payload?.headers.orEmpty()
         fun header(name: String) = headers.firstOrNull { it.name.equals(name, ignoreCase = true) }?.value.orEmpty()
         val (name, email) = parseAddress(decodeWords(header("From")))
-        val plain = StringBuilder()
-        val html = StringBuilder()
-        var attachment = false
-        fun walk(part: MessagePart) {
-            if (part.filename.isNotEmpty() && part.body?.attachmentId != null) attachment = true
-            val data = part.body?.data
-            if (data != null && part.filename.isEmpty()) {
-                when {
-                    part.mimeType.equals("text/plain", true) -> plain.append(decodeBody(data, part))
-                    part.mimeType.equals("text/html", true) -> html.append(decodeBody(data, part))
-                }
-            }
-            part.parts.forEach(::walk)
-        }
-        if (payload != null) walk(payload)
+        val texts = payload?.let(::textsOf)
+        val plain = texts?.plain.orEmpty()
+        val html = texts?.html.orEmpty()
         val body = when {
             // Some senders put their HTML in the text part too: then the real HTML part is the one to read.
-            plain.isNotBlank() && !(isHtml(plain.toString()) && html.isNotBlank()) -> readablePlain(plain.toString()).trim()
-            html.isNotBlank() -> htmlToText(html.toString())
+            plain.isNotBlank() && !(isHtml(plain) && html.isNotBlank()) -> readablePlain(plain).trim()
+            html.isNotBlank() -> htmlToText(html)
             else -> message.snippet
         }
         return ParsedMessage(
@@ -79,14 +68,28 @@ object GmailParser {
             to = decodeWords(header("To")),
             body = body,
             timeMillis = message.internalDate?.toLongOrNull() ?: 0L,
-            hasAttachment = attachment,
+            hasAttachment = AttachmentFinder.find(message).isNotEmpty(),
             labels = message.labelIds.toSet(),
-            html = html.toString(),
+            html = html,
             threadId = message.threadId,
             cc = decodeWords(header("Cc")),
             bcc = decodeWords(header("Bcc")),
             replyRefs = header("In-Reply-To").trim() + "\n" + header("References").trim(),
         )
+    }
+
+    /** The text of a part of a message, with everything inside it but the files (another message sent in it is one). */
+    internal fun textsOf(part: MessagePart): Texts {
+        if (part.parts.isNotEmpty()) {
+            return if (part.mimeType.startsWith("message/", true) && part.body?.attachmentId != null) Texts()
+            else Texts.of(part.parts.map(::textsOf), part.mimeType.equals("multipart/alternative", true))
+        }
+        val data = part.body?.data?.takeIf { part.filename.isEmpty() } ?: return Texts()
+        return when {
+            part.mimeType.equals("text/plain", true) -> Texts(plain = decodeBody(data, part))
+            part.mimeType.equals("text/html", true) -> Texts(html = decodeBody(data, part))
+            else -> Texts()
+        }
     }
 
     /** "Ana López <ana@x.com>" → ("Ana López", "ana@x.com"); a bare address gives an empty name. */

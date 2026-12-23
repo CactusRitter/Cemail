@@ -99,7 +99,10 @@ android {
     }
 
     // Los tests de lógica escriben en el registro (android.util.Log no existe en la JVM), igual que en CeKit.
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true // Robolectric: la base de datos de verdad en la JVM
+    }
 
     androidResources {
         // Genera locales_config.xml a partir de las carpetas values-xx → idioma por app en Ajustes (Android 13+).
@@ -151,6 +154,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.greenmail)
+    testImplementation(libs.okhttp.tls)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.room.testing)

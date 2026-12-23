@@ -1,5 +1,9 @@
 package com.cemail.app.data.gmail
 
+import com.cemail.app.data.mail.InlineCache
+import com.cemail.app.data.mail.fileNameFor
+import com.cemail.app.data.mail.showsPicture
+
 /** A file attached to a received message, as listed by Gmail (the bytes are downloaded when it is opened). */
 data class AttachmentInfo(
     val attachmentId: String,
@@ -20,24 +24,28 @@ class OutAttachment(val name: String, val mimeType: String, val bytes: ByteArray
 
 object AttachmentFinder {
     /**
-     * The real attachments of [message]: parts with a file name that Gmail keeps as a separate download.
-     * Pictures that belong to the message body (they have a Content-ID and are not marked as attachments)
-     * are shown inside it instead. Gmail also gives a Content-ID to ordinary attached photos, so the
-     * `Content-Disposition: attachment` mark wins.
+     * The real attachments of [message]: the parts that Gmail keeps as a separate download and that have a file name or are
+     * marked as a file (a message sent inside this one often has no name). Pictures that belong to the message body (its
+     * HTML shows them by their Content-ID) are not among them. Gmail also gives a Content-ID to ordinary attached
+     * photos, so the `Content-Disposition: attachment` mark wins.
      */
     fun find(message: GmailMessage): List<AttachmentInfo> {
         val found = mutableListOf<AttachmentInfo>()
+        val html by lazy { message.payload?.let { GmailParser.textsOf(it).html } }
         fun walk(part: MessagePart) {
             val id = part.body?.attachmentId
-            if (part.filename.isNotBlank() && id != null) {
-                val inlinePicture = part.mimeType.startsWith("image/", ignoreCase = true) &&
-                    part.headers.any { it.name.equals("Content-ID", true) } &&
-                    part.headers.none { it.name.equals("Content-Disposition", true) && it.value.trim().startsWith("attachment", true) }
-                if (!inlinePicture) {
-                    found += AttachmentInfo(id, part.filename, part.mimeType.ifBlank { "application/octet-stream" }, part.body.size)
+            val marked = part.headers.any { it.name.equals("Content-Disposition", true) && it.value.trim().startsWith("attachment", true) }
+            val isMessage = part.mimeType.equals("message/rfc822", ignoreCase = true)
+            if (id != null && (part.filename.isNotBlank() || marked || isMessage)) {
+                val cid = part.headers.firstOrNull { it.name.equals("Content-ID", true) }?.value?.let(InlineCache::cleanCid)
+                val shown = !marked && part.mimeType.startsWith("image/", ignoreCase = true) && cid != null && showsPicture(html, cid)
+                if (!shown) {
+                    val subject = if (isMessage) part.parts.firstOrNull()?.headers?.firstOrNull { it.name.equals("Subject", true) }?.value else null
+                    val name = part.filename.ifBlank { subject?.takeIf { it.isNotBlank() }?.let { GmailParser.decodeWords(it).trim().take(100) + ".eml" } ?: fileNameFor(part.mimeType) }
+                    found += AttachmentInfo(id, name, part.mimeType.ifBlank { "application/octet-stream" }, part.body.size)
                 }
             }
-            part.parts.forEach(::walk)
+            if (!isMessage || id == null) part.parts.forEach(::walk) // what a message inside this one carries is inside its file
         }
         message.payload?.let(::walk)
         return found.numbered()
