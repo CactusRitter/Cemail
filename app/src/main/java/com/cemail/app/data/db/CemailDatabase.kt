@@ -397,6 +397,9 @@ interface MessageDao {
         return true
     }
 
+    @Query("SELECT localId, remoteId FROM messages WHERE accountId = :accountId AND folder = 'DRAFTS'")
+    suspend fun drafts(accountId: String): List<DraftRef>
+
     /** Saves a draft in place of [replacing]: never a moment without one of the two. */
     @androidx.room.Transaction
     suspend fun replaceDraft(draft: MessageEntity, replacing: Long?): Long {
@@ -522,6 +525,9 @@ interface MessageDao {
 /** A conversation the user muted: its new messages go straight to the archive (a Cemail-only rule). */
 @Entity(tableName = "muted_threads", primaryKeys = ["accountId", "threadId"])
 data class MutedThread(val accountId: String, val threadId: String)
+
+/** A draft of the phone and its copy on the server (null: the server has none). */
+data class DraftRef(val localId: Long, val remoteId: String?)
 
 /** How many messages of one folder of an account the phone holds. */
 data class FolderCount(val accountId: String, val folder: String, val total: Int)

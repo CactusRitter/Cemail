@@ -1,38 +1,20 @@
 package com.cemail.app.imap
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import com.cemail.app.data.db.CemailDatabase
-import com.cemail.app.data.db.MessageEntity
+import com.cemail.app.Phone
 import com.cemail.app.data.imap.ImapClient
 import com.cemail.app.data.imap.ImapConfig
 import com.cemail.app.data.imap.ImapMailRepository
-import com.cemail.app.data.mail.Mail
-import com.cemail.app.data.mail.Outbox
-import com.cemail.app.data.mail.SendProblem
-import com.cemail.app.data.mail.SyncMarks
 import com.icegreen.greenmail.util.GreenMail
 import com.icegreen.greenmail.util.ServerSetup
 import com.sun.mail.imap.IMAPFolder
 import java.io.ByteArrayInputStream
-import java.io.Closeable
 import java.io.File
-import java.nio.file.Files
 import java.security.KeyStore
-import java.util.concurrent.CopyOnWriteArrayList
 import javax.mail.Flags
 import javax.mail.Folder
 import javax.mail.Session
 import javax.mail.internet.MimeMessage
 import javax.net.ssl.SSLContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 
@@ -65,24 +47,12 @@ private object TestCertificate {
  * A mail server on this computer (IMAP and SMTP, both over TLS) with an account in it, and an IMAP account of Cemail on it with
  * the real database. What other mail apps do to the mailbox is done with [web].
  */
-class MailServer(vararg folders: String = arrayOf("Sent", "Drafts", "Trash", "Archive", "Junk")) : Closeable {
+class MailServer(vararg folders: String = arrayOf("Sent", "Drafts", "Trash", "Archive", "Junk")) : Phone(ACCOUNT) {
     private val green = GreenMail(
         arrayOf(ServerSetup(0, "localhost", ServerSetup.PROTOCOL_IMAPS), ServerSetup(0, "localhost", ServerSetup.PROTOCOL_SMTPS)),
     )
     val config: ImapConfig
     val web: ImapClient
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    val database: CemailDatabase = Room.inMemoryDatabaseBuilder(context, CemailDatabase::class.java).build()
-    val dao = database.messages()
-    val files: File = Files.createTempDirectory("cemail").toFile()
-    val marks = SyncMarks.InMemory()
-
-    /** What the user was told: the new messages of each notification, the messages that could not be sent, the rejected passwords. */
-    val announced = CopyOnWriteArrayList<List<Mail>>()
-    val problems = CopyOnWriteArrayList<Pair<Mail, SendProblem>>()
-    val rejected = CopyOnWriteArrayList<Boolean>()
-    var window = 0
 
     init {
         installCertificate
@@ -95,10 +65,9 @@ class MailServer(vararg folders: String = arrayOf("Sent", "Drafts", "Trash", "Ar
         )
         web = ImapClient(config)
         for (f in folders) create(f)
-        Outbox.init(File(files, "outbox"))
     }
 
-    /** The account as the app has it. [as] changes its settings; another call is another run of the app. */
+    /** The account as the app has it. Another call is another run of the app. */
     fun account(client: ImapClient = ImapClient(config)) = ImapMailRepository(
         ACCOUNT, client, dao, scope, File(files, "downloads"), selfEmail = { ADDRESS },
         onNewMail = { _, mails -> announced += mails }, marks = marks, windowSize = { window },
@@ -140,17 +109,9 @@ class MailServer(vararg folders: String = arrayOf("Sent", "Drafts", "Trash", "Ar
         f.expunge()
     }
 
-    // --- what is on the phone ---
-
-    fun rows(): List<MessageEntity> = runBlocking { dao.remoteOnes(ACCOUNT) }
-    fun row(subject: String): MessageEntity = rows().single { it.subject == subject }
-    fun on(folder: com.cemail.app.data.mail.Folder): List<String> = rows().filter { it.folder == folder.name }.map { it.subject }.sorted()
-
     override fun close() {
-        scope.cancel()
         green.stop()
-        database.close()
-        files.deleteRecursively()
+        super.close()
     }
 
     companion object {
@@ -161,11 +122,4 @@ class MailServer(vararg folders: String = arrayOf("Sent", "Drafts", "Trash", "Ar
         fun serverContext() = TestCertificate.server()
         fun trustUs(ours: Boolean) = TestCertificate.trust(ours)
     }
-}
-
-/** Waits until it is so (what the app does on its own takes a moment). */
-suspend fun until(what: String, check: suspend () -> Boolean) = try {
-    withTimeout(15_000) { while (!check()) delay(20) }
-} catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-    throw AssertionError("never happened: $what", e)
 }

@@ -52,6 +52,18 @@ object Outbox {
         return Kept(attachments, images, File(d, EDITABLE).takeIf { it.exists() }?.readText())
     }
 
+    /**
+     * Notes that the server does not have this draft as it is on the phone, but an older copy ([before]) or none. It is
+     * settled when its files here are deleted.
+     */
+    fun owe(id: Long, before: String?) {
+        if (root != null) File(dir(id).apply { mkdirs() }, OWED).writeText(before.orEmpty())
+    }
+
+    fun owedInPlaceOf(id: Long): String? = if (owes(id)) File(dir(id), OWED).readText().ifEmpty { null } else null
+
+    fun owes(id: Long): Boolean = root != null && File(dir(id), OWED).exists()
+
     fun delete(id: Long) {
         if (root != null) dir(id).deleteRecursively()
     }
@@ -64,6 +76,7 @@ object Outbox {
     }
 
     private const val EDITABLE = "editable.json"
+    private const val OWED = "owed"
 
     /** How long a message that cannot be sent is retried, from the first attempt, before it goes back to Drafts. */
     const val GIVE_UP_MILLIS = 30L * 60 * 1000

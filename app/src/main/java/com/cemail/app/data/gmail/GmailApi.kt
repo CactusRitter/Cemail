@@ -227,6 +227,7 @@ class HttpGmailApi(
         val added = linkedSetOf<String>()
         val relabelled = linkedSetOf<String>()
         val deleted = linkedSetOf<String>()
+        val returned = linkedSetOf<String>()
         var latest = historyId
         var page: String? = null
         do {
@@ -242,6 +243,7 @@ class HttpGmailApi(
                 record.messagesAdded.forEach { added += it.message.id }
                 record.messagesDeleted.forEach { deleted += it.message.id }
                 (record.labelsAdded + record.labelsRemoved).forEach { relabelled += it.message.id }
+                record.labelsAdded.filter { "INBOX" in it.labelIds || "STARRED" in it.labelIds }.forEach { returned += it.message.id }
             }
             if (list.historyId.isNotEmpty()) latest = list.historyId
             page = list.nextPageToken
@@ -250,7 +252,7 @@ class HttpGmailApi(
         added -= deleted
         relabelled -= deleted
         relabelled -= added
-        return MailboxChanges(added, relabelled, deleted, latest)
+        return MailboxChanges(added, relabelled, deleted, latest, returned intersect relabelled)
     }
 
     private suspend fun call(request: Request): String {

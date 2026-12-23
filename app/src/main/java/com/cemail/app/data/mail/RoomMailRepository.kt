@@ -242,24 +242,15 @@ class RoomMailRepository(
         val localId = dao.replaceDraft(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name), replacing)
         // Its files stay on the phone until Gmail has them.
         Outbox.save(localId, mail.outgoing, emptyList())
+        Outbox.owe(localId, before)
         replacing?.let(Outbox::delete)
-        scope.launch(Dispatchers.IO) {
-            try {
-                // The same draft on Gmail is updated (not a new one each time), so there is only ever one copy.
-                val remote = api.saveDraft(mimeOf(mail), mail.threadId, before) ?: return@launch
-                if (dao.linkDraft(localId, accountId, remote)) {
-                    Outbox.delete(localId)
-                } else {
-                    // Sent, thrown away or saved again in the meantime: this copy is one too many.
-                    api.deleteDraft(remote)
-                }
-                AppLog.i("draft", "saved on the server${if (before != null) " (updated)" else ""}")
-            } catch (e: Exception) {
-                AppLog.e("draft", "could not save on the server, kept on the phone", e)
-                // Still tied to its old copy on the server, so the next save updates that one instead of adding another.
-                if (before != null) dao.linkDraft(localId, accountId, before)
-            }
-        }
+        scope.launch(Dispatchers.IO) { drafts.first(localId, mail, before) }
+    }
+
+    /** The drafts on their way to Gmail; the ones saved without a connection go with the next sync. */
+    private val drafts = DraftUploads(dao, accountId, ::full) { mail, before ->
+        // The same draft on Gmail is updated (not a new one each time), so there is only ever one copy.
+        DraftUploads.Copy(api.saveDraft(mimeOf(mail), mail.threadId, before)) { api.deleteDraft(it) }
     }
 
     override fun discardDraft(id: Long) {
@@ -379,6 +370,7 @@ class RoomMailRepository(
         return scope.async(Dispatchers.IO) {
             try {
                 changes.flush()
+                drafts.owed()
                 sync(quick)
                 onSignIn(accountId, false)
                 true
@@ -577,7 +569,13 @@ class RoomMailRepository(
                         val old = cached[id]
                         try {
                             if (old == null || old.bodyHtml == null) {
-                                if (old != null || id in changes.added) ingest(id, old, arrived)
+                                if (old != null || id in changes.added) {
+                                    ingest(id, old, arrived)
+                                } else if (id in changes.returned) {
+                                    // An old one that the phone does not have, moved to the Inbox (or back from a snooze) in Gmail itself.
+                                    ingest(id, null, arrived, force = true)
+                                    dao.keep(listOf(KeptMessage(accountId, id)))
+                                }
                             } else {
                                 applyLabels(old, api.getLabels(id).toSet())
                             }
@@ -588,8 +586,9 @@ class RoomMailRepository(
                 }
             }.awaitAll()
         }
-        val gone = changes.deleted.mapNotNull { cached[it]?.localId }
-        gone.chunked(500).forEach { dao.deleteAll(accountId, it) }
+        // By their id in Gmail: a draft saved while this was looking has another one now, and it stays.
+        val gone = changes.deleted.filter { it in cached }
+        gone.chunked(500).forEach { dao.deleteRemotes(accountId, it) }
         marks.save(changes.historyId, fullToo = false)
         AppLog.i("sync", "...${accountId.takeLast(4)} ${if (quick) "quick" else "full"} delta ok: ${changes.added.size} added, ${changes.relabelled.size} relabelled, ${gone.size} removed, ${arrived.size} new unread")
         if (arrived.isNotEmpty()) {

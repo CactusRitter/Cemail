@@ -12,6 +12,7 @@ import com.cemail.app.data.gmail.GmailHttpException
 import com.cemail.app.data.gmail.MimeBuilder
 import com.cemail.app.data.gmail.ReplyInfo
 import com.cemail.app.data.gmail.ReplyInfoParser
+import com.cemail.app.data.mail.DraftUploads
 import com.cemail.app.data.mail.Folder
 import com.cemail.app.data.mail.Label
 import com.cemail.app.data.mail.Mail
@@ -147,36 +148,22 @@ class MicrosoftMailRepository(
         val localId = dao.replaceDraft(mail.toEntity(accountId, remoteId = null).copy(localId = 0, folder = Folder.DRAFTS.name), replacing)
         // Its files stay on the phone until Microsoft has them.
         Outbox.save(localId, mail.outgoing, emptyList())
+        Outbox.owe(localId, before)
         replacing?.let(Outbox::delete)
-        scope.launch(Dispatchers.IO) {
-            // Microsoft cannot replace a draft's MIME in place: the new copy is saved and the old one deleted for good,
-            // so Drafts still holds just one.
-            val remote = try {
-                api.createDraft(
-                    MimeBuilder.build(
-                        mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
-                        mail.inReplyTo, mail.references, mail.outgoingImages,
-                    ),
-                )
-            } catch (e: Exception) {
-                AppLog.e("draft", "could not save on Microsoft, kept on the phone", e)
-                // Still tied to its old copy there, so the next save replaces that one instead of leaving it behind.
-                if (before != null) dao.linkDraft(localId, accountId, before)
-                return@launch
-            }
-            if (dao.linkDraft(localId, accountId, remote)) {
-                Outbox.delete(localId)
-            } else {
-                // Sent, thrown away or saved again in the meantime: this copy is one too many.
-                dropRemoteDraft(remote)
-            }
-            if (before != null) {
-                // The old copy must go, or Drafts would hold two: a second try if Microsoft is briefly unavailable.
-                val gone = dropRemoteDraft(before)
-                if (!gone) AppLog.e("draft", "could not delete the old copy on Microsoft")
-            }
-            AppLog.i("draft", "saved on Microsoft${if (before != null) " (old copy replaced)" else ""}")
-        }
+        scope.launch(Dispatchers.IO) { drafts.first(localId, mail, before) }
+    }
+
+    /** The drafts on their way to Microsoft; the ones saved without a connection go with the next sync. */
+    private val drafts = DraftUploads(dao, accountId, ::full) { mail, before ->
+        // Microsoft cannot replace a draft's MIME in place: the new copy is saved and the old one deleted for good,
+        // so Drafts still holds just one.
+        val remote = api.createDraft(
+            MimeBuilder.build(
+                mail.senderName, mail.subject, mail.body, mail.outgoing, mail.cc, mail.bcc, mail.outgoingHtml,
+                mail.inReplyTo, mail.references, mail.outgoingImages,
+            ),
+        )
+        DraftUploads.Copy(remote, old = before) { if (!dropRemoteDraft(it)) AppLog.e("draft", "could not delete a copy on Microsoft") }
     }
 
     override fun discardDraft(id: Long) {
@@ -313,6 +300,7 @@ class MicrosoftMailRepository(
         return scope.async(Dispatchers.IO) {
             try {
                 changes.flush()
+                drafts.owed()
                 sync(quick)
                 onSignIn(accountId, false)
                 true

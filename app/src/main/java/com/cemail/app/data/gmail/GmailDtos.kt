@@ -58,7 +58,11 @@ data class AttachmentBody(val size: Int = 0, val data: String = "")
 data class Profile(val historyId: String = "")
 
 @Serializable
-data class HistoryMessage(val message: MessageRef)
+data class HistoryMessage(
+    val message: MessageRef,
+    /** The labels put on or taken off. */
+    val labelIds: List<String> = emptyList(),
+)
 
 @Serializable
 data class HistoryRecord(
@@ -81,6 +85,8 @@ data class MailboxChanges(
     val relabelled: Set<String>,
     val deleted: Set<String>,
     val historyId: String,
+    /** The relabelled ones that came (back) to the Inbox or got their star: they are shown, however old they are. */
+    val returned: Set<String> = emptySet(),
 )
 
 @Serializable

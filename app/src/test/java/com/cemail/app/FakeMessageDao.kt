@@ -69,6 +69,8 @@ class FakeMessageDao {
             }
             "didNotLeave" -> { states[id()]?.let { states[id()] = it.copy(startedAt = null) }; Unit }
             "leftHalfWay" -> rows.values.filter { it.remoteId == null && (it.folder == "SENT" || it.folder == "OUTBOX" && it.sendAt == null) }.map { it.localId }
+            "deleteRemotes" -> { rows.values.removeAll { it.accountId == a[0] && it.remoteId in (a[1] as List<*>) }; Unit }
+            "drafts" -> rows.values.filter { it.accountId == a[0] && it.folder == "DRAFTS" }.map { com.cemail.app.data.db.DraftRef(it.localId, it.remoteId) }
             "unsentIds" -> rows.values.filter { it.folder == "OUTBOX" || it.folder == "DRAFTS" }.map { it.localId }
             "remoteIdOf" -> rows[id()]?.remoteId
             "localIdOf" -> rows.values.firstOrNull { it.accountId == a[0] && it.remoteId == a[1] }?.localId
