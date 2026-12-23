@@ -1,3 +1,11 @@
+## 3.6.0
+- Ohne Verbindung gespeicherte Entwürfe landen jetzt mit der nächsten Synchronisierung in Gmail und Outlook. Bisher blieben sie nur auf dem Handy.
+- Gmail: Eine alte Nachricht, die im Web wieder in den Posteingang kommt oder dort einen Stern bekommt, erscheint jetzt in Cemail.
+- Einige Anhänge und Fotos, die nicht zu sehen waren, sind jetzt da, etwa weitergeleitete Nachrichten ohne Namen oder, bei IMAP-Konten, angehängte Webseiten.
+- Die Suche findet Wörter mit Zeichen wie „covid-19“ oder eine Adresse überall in einer Nachricht.
+- IMAP-Konten: Ein Entwurf aus einer anderen App taucht nach dem Senden nicht wieder auf, von Gesendetem bleibt immer eine Kopie, und Text hinter einem Foto geht nicht mehr verloren.
+- Widgets: neues Aussehen, gleich in allen Ce-Apps, mit einem Balken in der Farbe des jeweiligen Kontos. Im schmalen Widget „Werkzeuge“ überlappen sich die Tasten nicht mehr.
+
 ## 3.5.0
 - Nach dem Drehen des Bildschirms oder der Rückkehr zu Cemail auf dem Tablet erscheint unten kein dunkler Streifen mehr.
 - Gmail: Der Knopf zum Leeren von Papierkorb und Spam ist weg. Gmail erlaubt es Cemail nicht und leert beide nach 30 Tagen von selbst. Bei Outlook und IMAP bleibt er.

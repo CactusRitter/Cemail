@@ -1,3 +1,11 @@
+## 3.6.0
+- Los borradores guardados sin conexión llegan ahora a Gmail y Outlook con la siguiente sincronización. Antes se quedaban solo en el móvil.
+- Gmail: un correo antiguo que vuelve a Recibidos en la web, o al que le pones allí la estrella, aparece ahora en Cemail.
+- Ya salen algunos archivos y fotos que no se veían, como los correos reenviados sin nombre o, en cuentas IMAP, las páginas web adjuntas.
+- La búsqueda encuentra palabras con signos, como «covid-19» o una dirección, en cualquier parte del correo.
+- Cuentas IMAP: un borrador hecho en otra app ya no vuelve a salir después de enviarlo, lo que envías guarda siempre su copia y ya no se pierde el texto que va detrás de una foto.
+- Widgets: nuevo aspecto, igual en todas las apps Ce, con una barra del color de la cuenta de cada correo. En el de «Herramientas» estrecho, los botones ya no se montan.
+
 ## 3.5.0
 - Al girar la pantalla, o al volver a Cemail en una tableta, ya no aparece una franja oscura abajo.
 - Gmail: ya no está el botón de vaciar la papelera y el spam. Gmail no le deja hacerlo a Cemail, y las vacía sola a los 30 días. En Outlook e IMAP sigue.

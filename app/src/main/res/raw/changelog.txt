@@ -1,3 +1,11 @@
+## 3.6.0
+- Drafts saved without a connection now reach Gmail and Outlook with the next sync. Before, they stayed only on the phone.
+- Gmail: an old message that comes back to the Inbox on the web, or that you star there, now shows up in Cemail.
+- Some attachments and photos that did not appear now do, such as forwarded messages without a name or, in IMAP accounts, attached web pages.
+- Search finds words with signs, such as “covid-19” or an address, anywhere in a message.
+- IMAP accounts: a draft made in another app no longer comes back after you send it, what you send always keeps its copy, and text after a photo is no longer lost.
+- Widgets: a new look, the same in every Ce app, with a bar in the colour of each message's account. In a narrow “Tools” widget the buttons no longer overlap.
+
 ## 3.5.0
 - After turning the screen, or coming back to Cemail on a tablet, there is no longer a dark strip along the bottom.
 - Gmail: the button to empty the Trash and Spam is gone. Gmail does not let Cemail do it, and it empties both by itself after 30 days. Outlook and IMAP keep it.
