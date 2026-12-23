@@ -5,6 +5,9 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 
+- Brutalista: ya no sale un hilo blanco en la esquina de abajo a la derecha de tarjetas y botones.
+- Los widgets se ven como son en el selector de widgets, en vez de una cuadrícula vacía.
+
 ## 3.6.0 — 2026-12-23
 - **Widgets con el aspecto de los de Celander:** título en el centro con cuántos hay sin leer, el botón de escribir del color de la app (antes casi no se veía en oscuro) y una barra delante de cada correo con el color de su cuenta. Siguen el tema y el acento elegidos en Cemail.
 - «Herramientas»: los botones ya no se montan en un widget estrecho, y el número de no leídos va pegado al icono de Recibidos.
