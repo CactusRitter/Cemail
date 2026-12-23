@@ -100,6 +100,7 @@ class CemailApplication : Application() {
                     idToken = { idTokenOf(accountId, "MICROSOFT") },
                     pushPrefs = getSharedPreferences("push-ms-${accountId.filter { it.isLetterOrDigit() }}", MODE_PRIVATE),
                     windowSize = { settings.state.value.syncWindow },
+                    marks = com.cemail.app.data.mail.SyncMarks.Prefs(this, accountId),
                 )
             }
             if (provider == "IMAP") {

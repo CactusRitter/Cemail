@@ -14,7 +14,9 @@ Rutas relativas a `app/src/main/java/com/cemail/app/` (salvo `push-worker/`, en 
 - Añadir cuenta con botones grandes de Google, Microsoft, Yahoo y «Otra cuenta (IMAP)», desde Ajustes → Cuentas → Añadir y desde la pantalla de entrada; avisa de que Google dirá «app no verificada» (ui/account/SignInScreen.kt, ui/settings/AccountSettings.kt)
 - IMAP: servidores rellenos solos para Yahoo, iCloud, GMX, web.de, AOL, Zoho, Fastmail, OVH, 1&1, T-Online y A1/aon; en otros se prueba imap.<dominio>; se comprueba la conexión antes de guardar; contraseña cifrada con el Keystore (data/imap/ImapConfig.kt)
 - Yahoo: pantalla con los pasos para crear la contraseña de aplicación (y por qué su botón puede salir gris) y enlace a la seguridad de Yahoo (ui/account/ImapSetupScreen.kt)
-- IMAP: en servidores sin MOVE, archivar y borrar copian el mensaje y borran el original; Enviados se guarda a mano porque SMTP no lo hace (data/imap/ImapClient.kt)
+- IMAP: en servidores sin MOVE, archivar y borrar copian el mensaje y borran el original; Enviados se guarda a mano porque SMTP no lo hace: 3 intentos, y se crea la carpeta si no hay (data/imap/ImapClient.kt, ImapMailRepository.kt `keepCopy`)
+- Qué es texto y qué es archivo en un correo: los trozos de texto se juntan en orden (lo de antes y después de una foto, el pie de una lista); una imagen es un archivo salvo que el HTML la enseñe; un correo dentro de otro es un archivo .eml (data/mail/MessageTexts.kt, data/imap/ImapClient.kt `Content`, data/gmail/Attachments.kt)
+- Lo traído a mano (fuera de lo que lista cada sincronización) sigue al servidor: en IMAP todo cada vez; en Gmail 150 y en Outlook 40 por sincronización completa, por turnos
 - Outlook: los errores 429/500/502/503/504 de Microsoft se reintentan con espera (nunca en envíos ni borradores nuevos); Gmail espera y repite si Google limita las peticiones por minuto (data/graph/GraphApi.kt, data/gmail/GmailApi.kt)
 - Ajustes de cada cuenta: nombre en listas, nombre para enviar (no en Microsoft), color (ocho o automático), foto (galería o la del proveedor, que se refresca cada pocos días), firma y frecuencia propia (ui/settings/AccountSettings.kt)
 - Cuenta de Gmail → «Carpetas para sincronizar»: interruptor por etiqueta, Recibidos fijo; las apagadas siguen en el menú y se traen tirando de la lista; al salir, sincronización completa (ui/settings/AccountSettings.kt)
@@ -74,6 +76,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/` (salvo `push-worker/`, en 
 - Enviar más tarde (OutboxWorker.kt); deshacer envío 5-30 s (data/mail/Outbox.kt); un programado se reabre tal como se escribió
 - Copia local de lo que se está escribiendo, a los 2 s de parar y al salir; se reabre si Android cerró la app (ui/mail/ComposeCopy.kt)
 - La cita de una respuesta guardada se marca con fecha y huella del mensaje, nunca con un id local (data/mail/QuoteMark.kt)
+- Borrador guardado sin conexión (Gmail, Outlook): se sube con la siguiente sincronización (data/mail/DraftUploads.kt, marca `owed` en data/mail/Outbox.kt). En IMAP los borradores escritos aquí viven solo en el móvil; el que dejó otra app en el servidor, al editarlo, enviarlo o tirarlo aquí, va a la papelera del servidor (data/imap/ImapMailRepository.kt `binOnServer`)
 - Un borrador abierto y cerrado sin cambios no se reescribe; borradores en servidor y teléfono (sin la firma HTML, que vuelve al reabrir por la marca `data-cemail-signature`; los adjuntos se bajan del servidor al reabrir, ui/mail/MailViewModel.kt)
 - Firmas HTML por cuenta, importables (data/gmail/SignatureHtml.kt)
 - Firma por cuenta: texto, HTML pegado o importado de un .eml/.html; se añade una vez, bajo el cursor y sobre la cita, y sigue a la cuenta si cambias el «De» (ui/settings/AccountSettings.kt, ui/mail/ComposeScreen.kt)
@@ -94,7 +97,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/` (salvo `push-worker/`, en 
 - Botón rápido sobre Redactar (ui/mail/QuickButton.kt)
 - Notificaciones, una por correo y agrupadas por cuenta, con Leído, Posponer, Borrar (notify/); se quitan al leerse el correo aquí o en otro dispositivo; canal aparte «Problemas» (envíos fallidos, volver a entrar); texto sin HTML, enlaces ni marcas sueltas (notify/NotificationText.kt, también el resumen de la lista)
 - 2 widgets (widget/Widgets.kt), 4 atajos, recibe «Compartir» y mailto:
-- Búsqueda: todas las palabras, con el final de cada una opcional («fact» halla «factura»), sin mayúsculas ni acentos, más `from:`, `is:unread`, `is:starred`, `has:attachment`; no mira Papelera ni Spam (data/mail/Search.kt, Mail.kt)
+- Búsqueda: todas las palabras, con el final de cada una opcional («fact» halla «factura»), sin mayúsculas ni acentos (un signo separa dos palabras: «covid-19»), más `from:`, `is:unread`, `is:starred`, `has:attachment`; no mira Papelera ni Spam (data/mail/Search.kt, Mail.kt)
 - Notificaciones: no avisan con la app abierta, ni en la primera sincronización de una cuenta, ni de correos de más de 3 días; con varias cuentas dicen cuál; «Leído» y «Borrar» actúan sin abrir la app; hasta 8 y un resumen (notify/MailNotifier.kt)
 - Un correo pospuesto que vuelve avisa con «De vuelta en tu bandeja» (hasta 5 a la vez); tocar un aviso abre ese correo o, con varios, la bandeja de la cuenta (notify/MailNotifier.kt)
 - Avisos de problemas, en su canal: «Mensaje no enviado», «Puede que el mensaje no haya salido» y «Vuelve a entrar en…»; ese último se cierra solo cuando la cuenta funciona de nuevo (notify/MailNotifier.kt)
@@ -121,6 +124,14 @@ Rutas relativas a `app/src/main/java/com/cemail/app/` (salvo `push-worker/`, en 
 
 ## No tiene
 VIP, horas de silencio, plantillas, respuestas rápidas, bloqueo con huella, copia automática, exportar PDF/imprimir, aceptar/rechazar invitaciones, crear evento o nota desde un correo, tile de ajustes rápidos, Wear OS. Tampoco crear, renombrar o borrar etiquetas, carpetas propias en Outlook o IMAP, ni avisos al instante en IMAP.
+
+## Pruebas automáticas (2026-12-23)
+`./gradlew :app:testDebugUnitTest` (285, sin emulador, 1-2 min). `Phone.kt` es el móvil: la base de datos de verdad (Robolectric), los archivos y lo que se le dice al usuario.
+- **IMAP y SMTP** (`imap/`): `MailServer` levanta GreenMail en el PC, con TLS y su certificado; lo que hacen otras apps se hace con `web`. `RefusingSmtp` rechaza direcciones o corta la conexión tras recibir el correo. `ImapSyncTest`, `ImapMessagesTest` (correos raros, archivos), `ImapSendTest`, `ImapDraftsTest`, `ImapFoldersTest`, `StartTlsTest` (la contraseña nunca va sin cifrar).
+- **Gmail** (`gmail/GmailServer`) y **Outlook** (`graph/OutlookServer`): su API en memoria, contestando a las peticiones HTTP de la app; pueden estar sin conexión, fallar o perder la respuesta.
+- `SearchTest`, `BackupTest` (copia, restaurar y quitar una cuenta; `FakeKeystore`), `ComposeKeepingTest`, `OutboxDeliveryTest` y las de cada pieza.
+- `androidTest` (8: migraciones, límite local, fechas): solo en el emulador, instaladas a mano con `adb -s emulator-5554`.
+- Sin pruebas: las pantallas, los widgets, los avisos de Android y el servidor de avisos.
 
 ## Parece un fallo y no lo es
 - Franjas bajo las filas sin leer: el escalón 3D de la tarjeta, pedido (ui/mail/MailComponents.kt)

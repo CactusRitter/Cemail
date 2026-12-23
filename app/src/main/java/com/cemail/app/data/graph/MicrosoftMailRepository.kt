@@ -37,6 +37,8 @@ import com.cemail.app.data.mail.scheduleOutbox
 import com.cemail.app.data.mail.sinceThen
 import com.cemail.app.data.mail.takeBackFromOutbox
 import com.cemail.app.data.mail.unlisted
+import com.cemail.app.data.mail.SyncMarks
+import com.cemail.app.data.mail.nextBatch
 import com.cemail.app.data.mail.toEntity
 import com.cemail.app.data.mail.ftsQuery
 import com.cemail.app.data.mail.toMail
@@ -44,6 +46,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,6 +58,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
@@ -84,6 +89,7 @@ class MicrosoftMailRepository(
     private val onSendProblem: (accountId: String, mail: Mail, problem: SendProblem) -> Unit = { _, _, _ -> },
     /** Called after each sync: whether the server rejected the saved sign-in. */
     private val onSignIn: (accountId: String, rejected: Boolean) -> Unit = { _, _ -> },
+    private val marks: SyncMarks = SyncMarks.InMemory(),
 ) : MailRepository {
     // No "name for sending" here: Microsoft always puts the Microsoft account's own name on outgoing mail.
     /** null until they are read from the database (the app has just started). */
@@ -413,14 +419,7 @@ class MicrosoftMailRepository(
         val outside = unlisted(cached.values.filter { row -> runCatching { Folder.valueOf(row.folder) }.getOrNull() in done }, seen) {
             it.remoteId in kept || it.remoteId in waiting
         }
-        // The pinned and snoozed ones older than the window: they stay unless Microsoft no longer has them.
-        if (!quick) for (row in outside.toCheck.filter { it.marked && it.remoteId !in waiting }) {
-            try {
-                api.message(row.remoteId!!, "id")
-            } catch (e: GmailHttpException) {
-                if (e.code == 404) dao.delete(row.localId) // any other answer says nothing of the message
-            }
-        }
+        if (!quick) checkOutside(outside.toCheck.filter { it.remoteId !in waiting })
         changes.flush()
         val gone = outside.gone.mapNotNull { it.remoteId }
         gone.chunked(500).forEach { dao.deleteRemotes(accountId, it) }
@@ -428,6 +427,36 @@ class MicrosoftMailRepository(
         if (cached.isNotEmpty() && arrived.isNotEmpty()) {
             onNewMail(accountId, arrived.sortedByDescending { it.timeMillis }.map { it.toMail() })
         }
+    }
+
+    /**
+     * The messages older than the window that stay on the phone: Microsoft says how they are now, and the ones it no longer has
+     * there go (one that changes folder gets another id). All the pinned and snoozed ones; of the ones brought by hand, that
+     * may be hundreds, a few each time, taking turns.
+     */
+    private suspend fun checkOutside(rows: List<MessageEntity>) {
+        val byId = rows.associateBy { it.remoteId!! }
+        val (marked, others) = rows.partition { it.marked }
+        val batch = nextBatch(others.map { it.remoteId!! }, marks.get(OUTSIDE_MARK), OUTSIDE_CHECK_LIMIT)
+        val gate = Semaphore(4) // as many at a time as Microsoft allows for one mailbox
+        coroutineScope {
+            for (id in marked.map { it.remoteId!! } + batch) launch {
+                gate.withPermit {
+                    val row = byId.getValue(id)
+                    try {
+                        val now = api.message(id, "id,isRead,flag")
+                        val starred = now.flag?.flagStatus == "flagged"
+                        if (row.read != now.isRead || row.starred != starred) {
+                            // Not over something the user has done with it in the meantime.
+                            if (dao.pendingOf(accountId, id) == null) dao.updateState(row.localId, row.folder, now.isRead, starred, row.labelIds)
+                        }
+                    } catch (e: GmailHttpException) {
+                        if (e.code == 404) dao.deleteRemotes(accountId, listOf(id)) // any other answer says nothing of the message
+                    }
+                }
+            }
+        }
+        batch.lastOrNull()?.let { marks.put(OUTSIDE_MARK, it) }
     }
 
     override suspend fun full(id: Long): Mail? = withContext(Dispatchers.IO) {
@@ -600,6 +629,9 @@ class MicrosoftMailRepository(
         const val SENT_LOOKBACK = 25
         const val RECENT_MILLIS = 3L * 24 * 60 * 60 * 1000
         const val CHUNK = 250_000
+        const val OUTSIDE_CHECK_LIMIT = 40
+        /** The last message outside the window that was checked, in [SyncMarks]: the next full sync goes on from there. */
+        const val OUTSIDE_MARK = "outsideChecked"
     }
 }
 

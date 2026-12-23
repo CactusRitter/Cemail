@@ -133,7 +133,7 @@ class GraphApi(
      */
     suspend fun search(folder: String, query: String, max: Int): List<String> {
         // The words go between double quotes, so they cannot have their own.
-        val words = query.replace("\"", " ").trim()
+        val words = query.replace(Regex("[\"\\s]+"), " ").trim()
         if (words.isEmpty()) return emptyList()
         // Only the ids (cheap): the messages the phone does not have yet are then read one by one ([listed]).
         val url = "$BASE/mailFolders/$folder/messages".toHttpUrl().newBuilder()

@@ -5,6 +5,18 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 
+- **Borradores hechos en otra app (IMAP):** al editarlos, enviarlos o tirarlos en Cemail, el del servidor seguía allí y volvía a salir con la siguiente sincronización (se podía enviar dos veces). Ahora va a la papelera del servidor, también si se hizo sin conexión. Y una respuesta a medias sigue en su conversación.
+- **Lo enviado desde IMAP nunca se queda sin copia:** si el servidor no tiene carpeta de enviados se crea, y si falla al guardar se vuelve a intentar. Antes el correo salía pero no quedaba en ninguna parte.
+- **Texto que no se veía (IMAP):** solo se leía el primer trozo de texto; lo que iba detrás de una foto (los correos del iPhone) se perdía. En Gmail, el texto que añade una lista de correo al final no salía en los correos con formato.
+- **Archivos que no salían:** en IMAP, las páginas web adjuntas (facturas .html), los correos reenviados como archivo y los archivos sin nombre; en Gmail, los dos últimos. En los dos, las fotos enviadas junto a un texto sin formato. El clip ya no sale por el logo de una firma.
+- **Conversaciones largas o con mucha gente:** las cabeceras van en líneas cortas. Algunos servidores rechazaban el correo por tener una línea de más de 998 letras.
+- Borradores guardados sin conexión (Gmail y Outlook): se suben con la siguiente sincronización. Antes se quedaban solo en el móvil hasta volver a guardarlos.
+- Gmail: un correo antiguo que vuelve a Recibidos en la web (o al acabar su «posponer») o al que se le pone la estrella aparece en Cemail, aunque sea más antiguo que lo sincronizado.
+- Lo traído con «Cargar más» o buscando (Outlook e IMAP) sigue lo que pase en el servidor: antes, un correo borrado en otro sitio se quedaba en Recibidos para siempre.
+- Búsqueda: encuentra palabras con signos («covid-19», «ana@ejemplo.com», «20:30», «1.250,50») en cualquier parte del correo, no solo al principio.
+- IMAP: los correos que otra app marcó como borrados ya no salen; el primer correo de un buzón vacío también avisa; y se reconocen las carpetas de iCloud y GMX en más idiomas (si hay dos parecidas, gana la que dice el servidor).
+- Pruebas automáticas: de 189 a 285, con un servidor IMAP y SMTP de verdad en el PC, un Gmail y un Outlook de mentira y la base de datos real.
+
 ## 3.5.0 — 2026-12-22
 - Gmail: fuera el botón de vaciar la papelera y el spam. No podía funcionar con el permiso que usa Cemail, y Gmail las vacía sola a los 30 días. En Outlook e IMAP sigue.
 - Al girar la pantalla, o en la tableta al volver a Cemail, ya no aparece una franja oscura en el borde de abajo.
