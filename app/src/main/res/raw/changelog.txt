@@ -1,3 +1,7 @@
+## 3.7.0
+- The widget picker now shows what each widget looks like.
+- Brutalist no longer shows a thin white line in the bottom right corner of cards and buttons.
+
 ## 3.6.0
 - Drafts saved without a connection now reach Gmail and Outlook with the next sync. Before, they stayed only on the phone.
 - Gmail: an old message that comes back to the Inbox on the web, or that you star there, now shows up in Cemail.

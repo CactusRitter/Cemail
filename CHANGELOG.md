@@ -5,6 +5,7 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 
+## 3.7.0 — 2026-12-23
 - Brutalista: ya no sale un hilo blanco en la esquina de abajo a la derecha de tarjetas y botones.
 - Los widgets se ven como son en el selector de widgets, en vez de una cuadrícula vacía.
 

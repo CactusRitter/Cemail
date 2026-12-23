@@ -1,3 +1,7 @@
+## 3.7.0
+- El selector de widgets enseña ahora cómo es cada uno.
+- En Brutalista ya no sale un hilo blanco en la esquina de abajo a la derecha de tarjetas y botones.
+
 ## 3.6.0
 - Los borradores guardados sin conexión llegan ahora a Gmail y Outlook con la siguiente sincronización. Antes se quedaban solo en el móvil.
 - Gmail: un correo antiguo que vuelve a Recibidos en la web, o al que le pones allí la estrella, aparece ahora en Cemail.
