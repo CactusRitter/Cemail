@@ -248,9 +248,10 @@ class CemailApplication : Application() {
                 list.forEach { photos.refreshIfStale(it.id, it.photoProvider()) }
             }
         }
-        // The widgets redraw whenever the Inbox changes (a short pause first, so a sync counts as one change).
+        // The widgets redraw whenever the Inbox or the look of the app changes (a short pause first, so a sync counts as one change).
         appScope.launch {
-            database.messages().inboxSignature().distinctUntilChanged().debounce(1_500).collect {
+            val look = settings.state.map { listOf(it.themeMode, it.accentPalette, it.accountLooks) }.distinctUntilChanged()
+            kotlinx.coroutines.flow.combine(database.messages().inboxSignature().distinctUntilChanged(), look) { inbox, _ -> inbox }.debounce(1_500).collect {
                 try { updateWidgets(this@CemailApplication) } catch (e: Exception) { AppLog.e("widget", "could not update the widgets", e) }
             }
         }

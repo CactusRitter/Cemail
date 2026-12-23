@@ -5,6 +5,9 @@ Cada versión se guarda en Google Drive (`Mi unidad/Ce Apps/Cemail/Cemail-x.y.z.
 
 ## Sin publicar
 
+- **Widgets con el aspecto de los de Celander:** título en el centro con cuántos hay sin leer, el botón de escribir del color de la app (antes casi no se veía en oscuro) y una barra delante de cada correo con el color de su cuenta. Siguen el tema y el acento elegidos en Cemail.
+- «Herramientas»: los botones ya no se montan en un widget estrecho, y el número de no leídos va pegado al icono de Recibidos.
+
 - **Borradores hechos en otra app (IMAP):** al editarlos, enviarlos o tirarlos en Cemail, el del servidor seguía allí y volvía a salir con la siguiente sincronización (se podía enviar dos veces). Ahora va a la papelera del servidor, también si se hizo sin conexión. Y una respuesta a medias sigue en su conversación.
 - **Lo enviado desde IMAP nunca se queda sin copia:** si el servidor no tiene carpeta de enviados se crea, y si falla al guardar se vuelve a intentar. Antes el correo salía pero no quedaba en ninguna parte.
 - **Texto que no se veía (IMAP):** solo se leía el primer trozo de texto; lo que iba detrás de una foto (los correos del iPhone) se perdía. En Gmail, el texto que añade una lista de correo al final no salía en los correos con formato.

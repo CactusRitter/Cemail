@@ -260,6 +260,10 @@
     <string name="widget_inbox_description">Die neuesten Nachrichten deines Posteingangs, mit Schaltflächen zum Suchen und Schreiben.</string>
     <string name="widget_tools_name">Cemail · Werkzeuge</string>
     <string name="widget_tools_description">Schnellschaltflächen: Schreiben, Posteingang mit Zahl der ungelesenen, Suchen und Markiert.</string>
+    <plurals name="widget_unread">
+        <item quantity="one">%1$d ungelesen</item>
+        <item quantity="other">%1$d ungelesen</item>
+    </plurals>
     <string name="settings_section_signature">Signatur</string>
     <string name="settings_signature_hint">Wird ans Ende der Nachrichten gesetzt, die du von diesem Konto schreibst</string>
     <string name="action_save_eml">Als .eml speichern</string>
