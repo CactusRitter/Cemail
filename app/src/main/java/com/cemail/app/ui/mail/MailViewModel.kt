@@ -138,6 +138,8 @@ data class MailUiState(
     val labelId: String? = null,
     val expanded: Set<String> = emptySet(),
     val unreadByLabel: Map<String, Int> = emptyMap(),
+    /** Unread mails in the sub-labels of each label, by its full name. */
+    val unreadInside: Map<String, Int> = emptyMap(),
     val collapsedSections: Set<DateSection> = emptySet(),
     /** The other messages of the open message's conversation, newest first. */
     val thread: List<Mail> = emptyList(),
@@ -180,6 +182,7 @@ class MailViewModel(
             box = u.box, query = u.query, searching = u.searching, selection = u.selection, syncing = syncing || u.labelSyncing,
             labels = labels, labelId = u.labelId, expanded = u.expanded, collapsedSections = u.collapsedSections,
             unreadByLabel = labels.associate { l -> l.id to mails.count { !it.read && l.id in it.labelIds && !it.discarded } },
+            unreadInside = com.cemail.app.data.mail.unreadInside(labels, mails.filter { !it.read && !it.discarded }),
             open = open,
             draft = u.draft, composeId = u.composeId, snoozeTargets = u.snoozeTargets, undo = u.undo,
             pinned = if (showPinned) shown.filter { it.pinned } else emptyList(),

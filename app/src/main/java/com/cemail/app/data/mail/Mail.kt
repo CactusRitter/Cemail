@@ -87,6 +87,16 @@ data class Label(val id: String, val name: String)
 /** A label in the folder tree. [id] is null for a parent that exists only as part of a longer name. */
 data class LabelNode(val name: String, val fullName: String, val id: String?, val children: List<LabelNode>)
 
+/**
+ * How many unread mails there are inside each label ("Compras"), in its sub-labels and theirs ("Compras/Amazon"), by its
+ * full name. Each mail counts once, however many sub-labels it has; those of the label itself are not in here.
+ */
+fun unreadInside(labels: List<Label>, unread: List<Mail>): Map<String, Int> {
+    val above = labels.associate { label -> label.id to label.name.split("/").let { parts -> (1 until parts.size).map { parts.take(it).joinToString("/") } } }.filterValues { it.isNotEmpty() }
+    if (above.isEmpty()) return emptyMap()
+    return unread.flatMap { mail -> mail.labelIds.flatMap { above[it].orEmpty() }.toSet() }.groupingBy { it }.eachCount()
+}
+
 /** Builds the nested folder tree from Gmail's flat label names ("A/B/C"). Siblings are sorted by name. */
 fun buildLabelTree(labels: List<Label>): List<LabelNode> {
     val idByName = labels.associate { it.name to it.id }

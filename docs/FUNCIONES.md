@@ -31,7 +31,7 @@ Rutas relativas a `app/src/main/java/com/cemail/app/` (salvo `push-worker/`, en 
 - No leídos: escalón 3D de la tarjeta (relleno algo más claro y un muro grueso debajo). Es intencionado, pedido expresamente: las franjas bajo esas filas no son un fallo
 - Gestos izquierdo/derecho configurables (data/SwipeAction.kt); deshacer archivar, borrar y spam
 - Posponer (SnoozeWorker.kt); silenciar conversación; darse de baja de listas (data/mail/Unsubscribe.kt)
-- Menú lateral (☰): cuentas con su color y foto y «Todas» al final; tocar una cuenta no cierra el menú; la unificada solo tiene Recibidos y Destacados; contador de no leídos por carpeta y etiqueta, salvo Destacados y Papelera (ui/mail/MailApp.kt)
+- Menú lateral (☰): cuentas con su color y foto y «Todas» al final; tocar una cuenta no cierra el menú; la unificada solo tiene Recibidos y Destacados; contador de no leídos por carpeta y etiqueta, salvo Destacados y Papelera; entre paréntesis, los que hay en las subetiquetas de una etiqueta cerrada (cada correo cuenta una vez) (ui/mail/MailApp.kt)
 - «Atrás» desde cualquier carpeta o etiqueta vuelve primero a Recibidos; desde la selección o la búsqueda, las cierra (ui/mail/MailApp.kt)
 - Al cambiar de cuenta, carpeta o filtro, las filas salen y entran una a una y la lista vuelve arriba; al leer un correo y volver conserva su sitio (ui/mail/ListScreen.kt, MailMotion.kt)
 - Lista en secciones Hoy, Ayer, Última semana y Antiguos, contraíbles y con recuento (no se agrupa al buscar); los fijados van arriba solo en Recibidos; tarjetas «por grupo» o «individuales» (ui/mail/ListScreen.kt)

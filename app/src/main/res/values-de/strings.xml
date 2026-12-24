@@ -260,6 +260,10 @@
     <string name="widget_inbox_description">Die neuesten Nachrichten deines Posteingangs, mit Schaltflächen zum Suchen und Schreiben.</string>
     <string name="widget_tools_name">Cemail · Werkzeuge</string>
     <string name="widget_tools_description">Schnellschaltflächen: Schreiben, Posteingang mit Zahl der ungelesenen, Suchen und Markiert.</string>
+    <plurals name="label_unread_inside">
+        <item quantity="one">%1$d ungelesen in den Unterlabels</item>
+        <item quantity="other">%1$d ungelesen in den Unterlabels</item>
+    </plurals>
     <plurals name="widget_unread">
         <item quantity="one">%1$d ungelesen</item>
         <item quantity="other">%1$d ungelesen</item>

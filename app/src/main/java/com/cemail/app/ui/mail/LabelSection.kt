@@ -1,5 +1,8 @@
 package com.cemail.app.ui.mail
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -80,6 +83,8 @@ private fun LabelRow(
     val expanded = node.fullName in state.expanded
     val selected = node.id != null && node.id == state.labelId
     val unread = node.id?.let { state.unreadByLabel[it] } ?: 0
+    // New mail in its sub-labels, while they are out of sight: opened, each one says its own.
+    val inside = if (expanded) 0 else state.unreadInside[node.fullName] ?: 0
     // The same row as the folders (the kit's DrawerRow). Only a label with sub-labels adds its small arrow at the end.
     com.ce.kit.ui.DrawerRow(
         icon = CemailIcons.Folder,
@@ -92,6 +97,10 @@ private fun LabelRow(
         delayMillis = delayMillis,
         trailing = if (node.children.isNotEmpty()) {
             {
+                if (inside > 0) {
+                    val said = pluralStringResource(R.plurals.label_unread_inside, inside, inside)
+                    Text("($inside)", Modifier.semantics { contentDescription = said }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
                 Icon(
                     if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     stringResource(if (expanded) R.string.label_collapse else R.string.label_expand),

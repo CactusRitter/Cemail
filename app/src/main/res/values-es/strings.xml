@@ -260,6 +260,11 @@
     <string name="widget_inbox_description">Los mensajes más recientes de tu bandeja, con botones para buscar y redactar.</string>
     <string name="widget_tools_name">Cemail · Herramientas</string>
     <string name="widget_tools_description">Botones rápidos: redactar, recibidos con el número de no leídos, buscar y destacados.</string>
+    <plurals name="label_unread_inside">
+        <item quantity="one">%1$d sin leer en sus subetiquetas</item>
+        <item quantity="many">%1$d sin leer en sus subetiquetas</item>
+        <item quantity="other">%1$d sin leer en sus subetiquetas</item>
+    </plurals>
     <plurals name="widget_unread">
         <item quantity="one">%1$d sin leer</item>
         <item quantity="other">%1$d sin leer</item>

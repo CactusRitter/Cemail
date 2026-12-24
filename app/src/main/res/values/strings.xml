@@ -262,6 +262,10 @@
     <string name="widget_inbox_description">The newest messages of your inbox, with buttons to search and write.</string>
     <string name="widget_tools_name">Cemail · Tools</string>
     <string name="widget_tools_description">Quick buttons: write, inbox with unread count, search and starred.</string>
+    <plurals name="label_unread_inside">
+        <item quantity="one">%1$d unread in its sub-labels</item>
+        <item quantity="other">%1$d unread in its sub-labels</item>
+    </plurals>
     <plurals name="widget_unread">
         <item quantity="one">%1$d unread</item>
         <item quantity="other">%1$d unread</item>
