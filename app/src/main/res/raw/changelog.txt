@@ -1,3 +1,8 @@
+## 3.8.0
+- Menu: a closed label shows in brackets how many unread emails its sub-labels have: “Shopping (5)”, or “Shopping 2 (5)” if it also has 2 itself. When you open it, each sub-label shows its own number.
+- Settings: what passes under the header while you scroll is now blurred instead of cut off.
+- When you type in a field, it now rises completely above the keyboard instead of being half covered.
+
 ## 3.7.0
 - The widget picker now shows what each widget looks like.
 - Brutalist no longer shows a thin white line in the bottom right corner of cards and buttons.

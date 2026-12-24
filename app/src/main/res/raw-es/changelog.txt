@@ -1,3 +1,8 @@
+## 3.8.0
+- Menú: una etiqueta cerrada dice entre paréntesis cuántos correos sin leer hay en sus subetiquetas: «Compras (5)», o «Compras 2 (5)» si además hay 2 en ella misma. Al abrirla, cada subetiqueta lleva su número.
+- Ajustes: lo que pasa por debajo de la cabecera al deslizar se desenfoca en vez de cortarse.
+- Al escribir en un campo, sube entero por encima del teclado en vez de quedar medio tapado.
+
 ## 3.7.0
 - El selector de widgets enseña ahora cómo es cada uno.
 - En Brutalista ya no sale un hilo blanco en la esquina de abajo a la derecha de tarjetas y botones.

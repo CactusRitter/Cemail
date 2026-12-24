@@ -1,3 +1,8 @@
+## 3.8.0
+- Menü: Ein geschlossenes Label zeigt in Klammern, wie viele ungelesene E-Mails in seinen Unterlabels liegen: „Einkäufe (5)“, oder „Einkäufe 2 (5)“, wenn es selbst auch 2 hat. Wenn du es öffnest, zeigt jedes Unterlabel seine eigene Zahl.
+- Einstellungen: Was beim Scrollen unter der Kopfzeile verschwindet, wird jetzt unscharf statt abgeschnitten.
+- Wenn du in ein Feld tippst, steigt es jetzt ganz über die Tastatur, statt halb verdeckt zu bleiben.
+
 ## 3.7.0
 - Die Widget-Auswahl zeigt jetzt, wie jedes Widget aussieht.
 - Im Design „Brutalist“ ist unten rechts an Karten und Tasten keine dünne weiße Linie mehr zu sehen.
