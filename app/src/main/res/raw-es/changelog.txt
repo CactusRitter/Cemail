@@ -1,3 +1,6 @@
+## 3.8.1
+- Arreglado: Cemail podía cerrarse sola si la sincronización borraba correos justo mientras se leía una lista larga.
+
 ## 3.8.0
 - Menú: una etiqueta cerrada dice entre paréntesis cuántos correos sin leer hay en sus subetiquetas: «Compras (5)», o «Compras 2 (5)» si además hay 2 en ella misma. Al abrirla, cada subetiqueta lleva su número.
 - Ajustes: lo que pasa por debajo de la cabecera al deslizar se desenfoca en vez de cortarse.

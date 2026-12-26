@@ -1,3 +1,6 @@
+## 3.8.1
+- Fixed: Cemail could close by itself if the sync removed messages just while a long list was being read.
+
 ## 3.8.0
 - Menu: a closed label shows in brackets how many unread emails its sub-labels have: “Shopping (5)”, or “Shopping 2 (5)” if it also has 2 itself. When you open it, each sub-label shows its own number.
 - Settings: what passes under the header while you scroll is now blurred instead of cut off.

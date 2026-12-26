@@ -1,3 +1,6 @@
+## 3.8.1
+- Behoben: Cemail konnte sich von selbst schließen, wenn die Synchronisierung Mails löschte, während gerade eine lange Liste gelesen wurde.
+
 ## 3.8.0
 - Menü: Ein geschlossenes Label zeigt in Klammern, wie viele ungelesene E-Mails in seinen Unterlabels liegen: „Einkäufe (5)“, oder „Einkäufe 2 (5)“, wenn es selbst auch 2 hat. Wenn du es öffnest, zeigt jedes Unterlabel seine eigene Zahl.
 - Einstellungen: Was beim Scrollen unter der Kopfzeile verschwindet, wird jetzt unscharf statt abgeschnitten.
