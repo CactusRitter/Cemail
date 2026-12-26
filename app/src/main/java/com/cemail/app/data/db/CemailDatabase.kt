@@ -130,7 +130,11 @@ interface MessageDao {
      * The list: every column except the HTML, with the text cut to the start (drafts keep it whole, they are
      * edited from here; a message of the Outbox is read whole when it is opened). Android reads query results through a 2 MB window, so one huge newsletter in a
      * `SELECT *` made the whole list fail ("Couldn't read row 14"). The full message comes from [get].
+     *
+     * A long list takes several windows and each one asks the database again: in a transaction all see the same messages.
+     * Without it, a sync that removed some in between closed Cemail ("Couldn't read row 310", 2026-12-24 and 25).
      */
+    @androidx.room.Transaction
     @Query(
         "SELECT localId, accountId, remoteId, folder, senderName, senderEmail, subject, " +
             "CASE WHEN folder = 'DRAFTS' THEN body ELSE substr(body, 1, 2000) END AS body, " +
@@ -143,7 +147,9 @@ interface MessageDao {
     /**
      * What the sync needs to compare with the server, without the texts. [MessageEntity.bodyHtml] is null if
      * the HTML was never downloaded and empty otherwise. Never write these rows back: use [updateState].
+     * In a transaction, as [observe].
      */
+    @androidx.room.Transaction
     @Query(
         "SELECT localId, accountId, remoteId, folder, senderName, senderEmail, subject, '' AS body, " +
             "timeMillis, read, starred, pinned, snoozedUntil, hasAttachment, labelIds, " +
